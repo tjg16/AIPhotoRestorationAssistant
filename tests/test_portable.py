@@ -100,3 +100,31 @@ class Test(unittest.TestCase):
 
     def test_benchmark(self):
         benchmark()
+
+
+class TestUpdate(unittest.TestCase):
+    def test_update_rejection(self):
+        import io, json
+        from photorestoration import setup
+
+        for version in ("2.0.0", "1.1.0"):
+            name = f"ai_photo_restoration_assistant-{version}-py3-none-any.whl"
+            entry = {
+                "tag_name": "v" + version,
+                "assets": [{"name": name, "digest": "sha256:" + "0" * 64}],
+            }
+            with (
+                unittest.mock.patch.object(
+                    setup,
+                    "fetch",
+                    side_effect=[
+                        io.BytesIO(json.dumps(entry).encode()),
+                        io.BytesIO(b"corrupt"),
+                    ],
+                ),
+                unittest.mock.patch("subprocess.run") as execute,
+                unittest.mock.patch.object(sys, "prefix", "test-env"),
+            ):
+                with self.assertRaisesRegex(ValueError, "major|checksum"):
+                    setup.updates(True)
+                execute.assert_not_called()

@@ -12,7 +12,7 @@ def fetch(url):
     )
 
 
-def updates():
+def updates(install=False):
     with fetch(
         "https://api.github.com/repos/tjg16/AIPhotoRestorationAssistant/releases/latest"
     ) as r:
@@ -27,6 +27,35 @@ def updates():
         latest,
         "update available" if latest > Version(__version__) else "current",
     )
+
+    if not install or latest <= Version(__version__):
+        return
+    if latest.major != Version(__version__).major:
+        raise ValueError("Review a major upgrade manually")
+    import subprocess, sys
+
+    if sys.prefix == sys.base_prefix:
+        raise ValueError("Use a dedicated virtual environment")
+    wheel = f"ai_photo_restoration_assistant-{latest}-py3-none-any.whl"
+    assets = {a["name"]: a for a in release["assets"]}
+    expected = assets[wheel].get("digest") or ""
+    if not expected.startswith("sha256:"):
+        raise ValueError("Missing GitHub asset digest")
+    url = f"https://github.com/tjg16/AIPhotoRestorationAssistant/releases/download/v{latest}/{wheel}"
+    with tempfile.TemporaryDirectory() as temporary:
+        target = type(models.ROOT)(temporary) / wheel
+        with fetch(url) as src, target.open("wb") as dest:
+            shutil.copyfileobj(src, dest)
+        with target.open("rb") as stream:
+            if (
+                "sha256:" + hashlib.file_digest(stream, "sha256").hexdigest()
+                != expected
+            ):
+                raise ValueError("Release checksum mismatch")
+        subprocess.run(
+            [sys.executable, "-m", "pip", "install", "--upgrade", str(target)],
+            check=True,
+        )
 
 
 def install(names, accept=False, verify=False):

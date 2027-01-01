@@ -74,7 +74,9 @@ def main():
         setup.doctor()
         return
     if cmd == "updates":
-        setup.updates()
+        p = argparse.ArgumentParser(prog="photo-restore updates")
+        p.add_argument("--install", action="store_true")
+        setup.updates(p.parse_args(argv).install)
         return
     if cmd == "benchmark":
         from .benchmark import benchmark
