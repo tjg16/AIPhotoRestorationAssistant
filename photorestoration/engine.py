@@ -15,6 +15,7 @@ p.add_argument(
     choices=["archival", "faithful", "enhanced", "reconstructed"],
     default="faithful",
 )
+p.add_argument("--color-guide", help="Single photo Lab region guide (JSON)")
 p.add_argument(
     "--stroke",
     action="append",
@@ -322,6 +323,10 @@ def render(a, region=None):
         raise ValueError("Color reference requires a palette")
     if (a.hint or a.palette) and not a.colorize:
         raise ValueError("Color hints require --colorize")
+    if a.color_guide is not None and (
+        not a.color_guide or not a.colorize or a.mode == "archival" or a.raw_color
+    ):
+        raise ValueError("Use a single-photo guide with inferred color")
     if a.tint and not a.colorize:
         raise ValueError("Use --colorize with --tint")
     if a.mode == "archival" and (
@@ -662,6 +667,10 @@ def render(a, region=None):
             rgb = inspection.corrections(rgb, guard.all_rows, a.stages)
     elif list(a.region_gains) != [1, 1, 1]:
         a.advisories.append("region gains skipped for retained or raw color")
+    from . import guided
+
+    if a.stages["inference"] and a.thorough and not (a.raw_color or a.color_guide):
+        rgb = guided.skin_spill(rgb, guard.all_rows, a.reasons)
     hints = list(a.hint or [])
     if a.palette:
         reference = None
@@ -719,10 +728,29 @@ def render(a, region=None):
             rgb = inspection.objects(rgb, material)
             a.stages["guided_seeds"] += len(material)
             hints.extend(item[1:] for item in material)
+    if a.color_guide:
+        import json as guide_json
+
+        if not a.colorize or not a.stages["inference"]:
+            raise ValueError("Regional guide requires inferred color")
+        plan = guide_json.loads(a.color_guide)
+        rgb = guided.apply(rgb, plan)
+        a.reasons.append("guided color review")
     if a.tint:
         rgb = film.palette(rgb, a.tint)
     if protected is not None and protected.any():
         rgb = rgb.copy()
+        if a.stages["inference"]:
+            detail_source = source
+            if a.color_guide and plan.get("dust"):
+                detail_source = cv.cvtColor(
+                    guided.clean_dust(cv.cvtColor(source, cv.COLOR_RGB2GRAY)),
+                    cv.COLOR_GRAY2RGB,
+                )
+            rgb = guided.detail(detail_source, rgb, protected / 255)
+            protected = np.zeros_like(protected)
+            for l, t, r, b in a.protect or []:
+                protected[t:b, l:r] = 255
         rgb[protected > 0] = source[protected > 0]
     if a.scale > 1:
         scaled = models.enlarge(rgb, a.scale)
@@ -740,12 +768,30 @@ def render(a, region=None):
     if a.bw or (mono and not a.colorize):
         rgb = cv.cvtColor(rgb, cv.COLOR_RGB2GRAY)
     unscaled = Image.fromarray(rgb).convert("RGB")
-    for attempt, amount in enumerate((0, 0.55, 1)):
+    steps = (0, 0.55, 1, 1, 1) if a.stages["inference"] else (0, 0.55, 1)
+    for attempt, amount in enumerate(steps):
         out = unscaled
         if attempt:
             adjusted = conservation.soften(
                 source, np.array(unscaled), guard.all_rows, amount
             )
+            if a.stages["inference"] and attempt < 3:
+                # Match scan luma directly without restoring its color cast.
+                color = np.array(unscaled).astype(np.float32)
+                shift = assess.gray(adjusted).astype(np.float32) - assess.gray(
+                    np.array(unscaled)
+                )
+                adjusted = np.clip(color + shift[:, :, None], 0, 255).astype(np.uint8)
+            elif attempt == 3:
+                # Retain a fraction of original chroma on very faded faces.
+                anchored = cv.cvtColor(adjusted, cv.COLOR_RGB2YCrCb)
+                tint = cv.cvtColor(np.array(unscaled), cv.COLOR_RGB2YCrCb)
+                anchored[:, :, 1:] = cv.addWeighted(
+                    anchored[:, :, 1:], 0.42, tint[:, :, 1:], 0.58, 0
+                )
+                adjusted = cv.cvtColor(anchored, cv.COLOR_YCrCb2RGB)
+            elif attempt == 4:
+                a.reasons.append("source face color fallback")
             if a.bw:
                 adjusted = cv.cvtColor(adjusted, cv.COLOR_RGB2GRAY)
             out = Image.fromarray(adjusted).convert("RGB")

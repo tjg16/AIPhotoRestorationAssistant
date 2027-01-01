@@ -38,7 +38,7 @@ def identity(a, region):
     opts = {
         k: value(getattr(a, k))
         for k in vars(parser.parse_args(["scan"]))
-        if k not in omit
+        if k not in omit and (k != "color_guide" or a.color_guide)
     }
     if a.palette:
         plan = json.loads(a.palette)
@@ -69,7 +69,7 @@ def metadata(a):
             if a.stages.get("inference")
             else ". Existing color adjusted"
         )
-    if a.stages.get("guided_seeds") or a.tint:
+    if a.stages.get("guided_seeds") or a.tint or getattr(a, "color_guide", None):
         what += ". Guided color treatment"
     if any(x["selected"].startswith("LaMa") for x in a.stages.get("repairs", [])):
         what += ". AI damage reconstruction"

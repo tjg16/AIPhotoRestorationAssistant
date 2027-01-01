@@ -64,6 +64,7 @@ def create(root):
         glare: bool = False,
         stains: bool = False,
         film: Literal["negative", "positive", "slide"] = "positive",
+        color_guide: dict | None = None,
     ) -> dict:
         """Offer Local Intelligent (recommended, flagged photos only), Local Automatic (no visual review), or Expert Restoration (requires individual visual review of every photo). Only confirm visual_reviewed after actual review. Ask once per job whether to colorize (Yes/No), then ask for strength on Yes (Vivid 2.0 recommended). Pass the answers for each photo. Keep faces authentic. Confirm later marks before remove_mark (x1,y1,x2,y2,width). Ask for known colors before tint (left,top,right,bottom,R,G,B). Never overwrite."""
         if colorize is None and mode != "archival":
@@ -96,6 +97,9 @@ def create(root):
             import json
 
             args.palette = json.dumps(palette) if palette is not None else None
+            args.color_guide = (
+                json.dumps(color_guide) if color_guide is not None else None
+            )
             args.exclude_hint = exclude_hint
             args.protect = protect
             args.strict_review = strict_review

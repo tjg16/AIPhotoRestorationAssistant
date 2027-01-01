@@ -171,7 +171,13 @@ def soften(source, pic, rows, amount):
             1,
             -1,
         )
-    m = cv.resize(cv.GaussianBlur(mask, (0, 0), 3), pic.shape[1::-1]) * amount
+    m = (
+        cv.resize(
+            cv.GaussianBlur(mask, (0, 0), max(3, min(mask.shape) / 100)),
+            pic.shape[1::-1],
+        )
+        * amount
+    )
     out = models.pixels(pic * (1 - m[:, :, None]) + target * m[:, :, None])
     return out
 

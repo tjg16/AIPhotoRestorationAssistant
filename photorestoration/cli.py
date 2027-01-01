@@ -106,6 +106,7 @@ def group(command, args):
         p.error("Use --analyze or specify output directory only")
     if (
         opts.protect
+        or opts.color_guide
         or opts.exclude_hint
         or opts.face_index
         or opts.hint

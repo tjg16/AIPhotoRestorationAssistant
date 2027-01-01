@@ -2,6 +2,13 @@
 
 Version numbers follow [Semantic Versioning](https://semver.org/). Dates are YYYY-MM-DD.
 
+## [1.8.0](https://github.com/tjg16/AIPhotoRestorationAssistant/releases/tag/v1.8.0) (2027-01-01)
+
+- Preserve brightness detail across automatic text masks without pasting back rectangular patches of scan color.
+- Reduce isolated blue spill using local facial color evidence in Thorough mode. Preserve inferred color during gentler face retries and flag source color fallback.
+- Add single-photo guides for feathered color regions, pale paper dust, dark fabric specks and faded prints through the CLI, Python and MCP.
+- Require closer inspection of flagged areas in the agent workflow. Keep one quality-100 4:4:4 sRGB JPG per completed photo.
+
 ## [1.7.0](https://github.com/tjg16/AIPhotoRestorationAssistant/releases/tag/v1.7.0) (2027-01-01)
 
 - Add independent on-device comparisons, optional offline Qwen and SmolVLM advisors for Apple silicon, a local approval window, issue crops and compact reports.

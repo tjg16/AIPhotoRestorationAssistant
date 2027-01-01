@@ -1,12 +1,28 @@
 # AI Photo Restoration Assistant
 
-**v1.7.0** · [Releases](https://github.com/tjg16/AIPhotoRestorationAssistant/releases) · [Changelog](CHANGELOG.md) · [Agent instructions](photorestoration/ai-photo-restoration-assistant/SKILL.md) · [MIT](LICENSE)
+**v1.8.0** · [Releases](https://github.com/tjg16/AIPhotoRestorationAssistant/releases) · [Changelog](CHANGELOG.md) · [Agent instructions](photorestoration/ai-photo-restoration-assistant/SKILL.md) · [MIT](LICENSE)
 
 Restore historic family photographs on your own computer. Run it from a terminal, a Python application, an Agent Skills client or a local MCP client. Original files stay untouched. Each successful restoration saves **one quality-100, 4:4:4 sRGB JPEG**. Alternatives are compared in memory. No contact sheets, masks, reports or separate before-and-after files are saved.
 
 ![Portable test status](https://github.com/tjg16/AIPhotoRestorationAssistant/actions/workflows/test.yml/badge.svg)
 
-## Local processing in 1.7.0
+## Color and surface repair in 1.8.0
+
+During colorization, the engine keeps text detail by blending brightness across automatic text masks. This avoids pasting sepia rectangles onto clothing, faces and backgrounds. Explicit `--protect` boxes still preserve original pixels. Face retries first restore brightness detail while retaining the new color. If original face color has to return, check the flagged result for halos. Failed face checks still prevent saving.
+
+Thorough inferred color also checks for isolated cool patches on faces. It uses nearby color from that face only when enough suitable pixels exist. Inspect flagged faces, hairlines, hands, clothing seams and smooth backgrounds at high magnification. Vivid controls strength. It cannot determine a historical uniform color, identify denim or reconstruct missing detail.
+
+### Guide a single photograph
+
+For difficult scans, use the [color guide](photorestoration/ai-photo-restoration-assistant/references/color-guide.md) to apply a known color, even out a garment, reduce dust on pale paper, target bright specks on dark fabric or adjust a heavily faded print. These options require image-specific assessment. The example below applies a feathered tan ellipse to a hypothetical 1200 by 900 sepia scan. Replace the dimensions and selection with your own. Use `--preview` only in a host that captures the base64 output in memory.
+
+```sh
+photo-restore restore scan.jpg -o finished.jpg --processing intelligent --compact --thorough --colorize --color-strength 2 --source-kind sepia --color-guide '{"size":[1200,900],"regions":[[6,23,1,12,[600,480,100,80]]]}'
+```
+
+Local Intelligent holds the guided result for individual review. Add `--window` to review locally with a graphical desktop or use the review workflow below. Python and MCP accept the same object as `color_guide`. Batch and split reject shared guides. The guide is supplied in memory and does not create a sidecar. Keep each original and save only one approved JPG.
+
+## Local processing in 1.8.0
 
 **Recommended for family scans**. Choose Local Intelligent and thorough processing. If colorization is wanted, choose Vivid. Start with a small pilot. Choose a new destination for the actual run.
 
@@ -87,7 +103,7 @@ Use a 64-bit Python 3.11 or newer with compatible wheels. Python 3.11 or 3.13 is
 ```sh
 git clone https://github.com/tjg16/AIPhotoRestorationAssistant.git
 cd AIPhotoRestorationAssistant
-git switch --detach v1.7.0
+git switch --detach v1.8.0
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install ".[mcp]"
@@ -101,7 +117,7 @@ photo-restore restore "/path/to/scan.tif"
 ```powershell
 git clone https://github.com/tjg16/AIPhotoRestorationAssistant.git
 Set-Location AIPhotoRestorationAssistant
-git switch --detach v1.7.0
+git switch --detach v1.8.0
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install ".[mcp]"
 .\.venv\Scripts\photo-restore.exe doctor
@@ -109,7 +125,7 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\photo-restore.exe restore "C:\Photos\scan.tif"
 ```
 
-You can also install a downloaded release wheel with `python -m pip install "ai_photo_restoration_assistant-1.7.0-py3-none-any.whl[mcp]"` in a virtual environment. Omit `[mcp]` for a smaller command-line installation. Run `photo-restore models` after reviewing the terms below. `python -m photorestoration` works in place of `photo-restore`. Optional [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) must be available on PATH with English data. On macOS use `brew install tesseract`. On Debian or Ubuntu use `sudo apt install tesseract-ocr`.
+You can also install a downloaded release wheel with `python -m pip install "ai_photo_restoration_assistant-1.8.0-py3-none-any.whl[mcp]"` in a virtual environment. Omit `[mcp]` for a smaller command-line installation. Run `photo-restore models` after reviewing the terms below. `python -m photorestoration` works in place of `photo-restore`. Optional [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) must be available on PATH with English data. On macOS use `brew install tesseract`. On Debian or Ubuntu use `sudo apt install tesseract-ocr`.
 
 ## Processing options
 

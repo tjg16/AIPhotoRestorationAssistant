@@ -3,7 +3,7 @@ name: ai-photo-restoration-assistant
 description: Restore faded, scratched, torn, noisy or blurry photographs and family scans on the local computer with automatic damage analysis, reference-guided face checks and ranked local treatments. Use for faithful historical photo repair, portrait enhancement, photo colorization, enlargement and print preparation. Deliver one high-quality JPEG per source.
 license: MIT
 metadata:
-  version: "1.7.0"
+  version: "1.8.0"
 ---
 
 # AI Photo Restoration Assistant
@@ -50,7 +50,13 @@ For Yes pass `--colorize --color-strength VALUE` on every CLI call. With MCP pas
    - **Should I remove these later marks?** Describe each clear added arrow, pen stroke or overlay. Offer **Remove these marks** (recommended for clear additions) or **Keep them**. Preserve uncertain marks, dates, captions, signatures and period lettering. Without approval leave additions intact.
    - For colorization, **Do you know any real colors I should match?** Offer **Use your judgment** or free text about hair, eyes, clothes, vehicles and other objects. Apply known colors consistently across related photos with targeted `--tint` regions. Avoid guessing identities. Honor requested intensity. Keep the chosen intensity when adding known colors.
 
-## On-device review in 1.7.0
+## Color review and retouching
+
+For flagged work, inspect enlarged crops as well as the whole image. Check faces, hands, hairlines, clothing and pale backgrounds for rectangular patches, blue spill, halos, specks and scratches. Use authorized in-memory crops or local review. A small thumbnail or a clean model score alone is insufficient. If a flagged issue persists, retry from the original before approval. Keep all identity checks active.
+
+For confirmed colors, uneven clothing, severe fading or heavy dust, use the [single-photo color guide](references/color-guide.md). Trace the relevant area on the actual scan. Treat guesses as estimates and never copy coordinates or colors to unrelated photographs. Recheck the affected area at high magnification. Keep guides and comparisons in memory.
+
+## On-device review in 1.8.0
 
 1. Prefer full-resolution local work, `--thorough`, one worker, `--reviewer auto` and `--compact`. Keep Local Intelligent as the recommendation and Vivid as the recommendation after Yes. Retain the user's explicit choices. Enable `--orient` on mixed rotations if upright face evidence is appropriate. Colorize only after the user's selection. Never reduce a photo to lower token cost.
 2. Before a large or changed workflow, use `photo-restore pilot FILE ... --thorough --colorize --color-strength 2` with up to twelve authorized examples and the actual options. Substitute `--no-colorize` for No. Include previously difficult portraits, small faces, groups, outdoor scenes, uniforms, fading, clean controls and severe damage. Compare approved older output folders with repeated `--baseline DIR`. Capture detailed metrics locally, summarize exceptions only. A pilot writes no pictures and does not constitute Expert approval.

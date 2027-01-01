@@ -2,7 +2,7 @@
 
 from .review import ReviewRequired as ReviewRequired, ReviewSession as ReviewSession
 
-__version__ = "1.7.0"
+__version__ = "1.8.0"
 
 
 def restore(source, output=None, *, report=None, session=None, **options):
@@ -29,7 +29,7 @@ def restore(source, output=None, *, report=None, session=None, **options):
             or switch not in parser._option_string_actions
         ):
             raise TypeError("Unsupported option " + key)
-        if key == "palette" and isinstance(value, dict):
+        if key in ("palette", "color_guide") and isinstance(value, dict):
             import json
 
             value = json.dumps(value)
