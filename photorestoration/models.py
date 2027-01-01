@@ -111,13 +111,20 @@ def session(name):
     return workers.session(name, sys.modules[__name__])
 
 
-def open_session(name):
+def open_session(name, *, cpu_only=False):
     opt = ort.SessionOptions()
-    opt.intra_op_num_threads = min(5, max(1, (os.cpu_count() or 2) // 2))
+    from .workers import threads
+
+    opt.intra_op_num_threads = threads()
+    opt.add_session_config_entry("session.intra_op.allow_spinning", "0")
     opt.enable_cpu_mem_arena = False
     import sys
 
     file = path(name)
+    if cpu_only:
+        return ort.InferenceSession(file, opt, providers=["CPUExecutionProvider"])
+    import platform
+
     if (
         os.getenv("RESTORE_CPU") != "1"
         and "CUDAExecutionProvider" in ort.get_available_providers()
@@ -129,11 +136,27 @@ def open_session(name):
         except Exception as e:
             print("CUDA fallback", e, file=sys.stderr)
     if (
-        name == "sr"
+        (
+            name == "sr"
+            or (
+                name == "naf"
+                and platform.machine() == "arm64"
+                and sys.platform == "darwin"
+                and "PHOTO_COREML" not in os.environ
+            )
+            or (
+                name in {"ddcolor", "artistic", "color", "deoldify", "scratch", "naf"}
+                and name in os.getenv("PHOTO_COREML", "").split(",")
+            )
+        )
         and os.getenv("RESTORE_CPU") != "1"
         and "CoreMLExecutionProvider" in ort.get_available_providers()
     ):
         try:
+            if name == "naf":
+                # Deblur always pads a 288px step with two 48px halos.
+                for dim in ("height", "width"):
+                    opt.add_free_dimension_override_by_name(dim, 384)
             return ort.InferenceSession(
                 file,
                 opt,

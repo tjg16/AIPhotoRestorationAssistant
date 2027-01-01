@@ -1,12 +1,38 @@
 # AI Photo Restoration Assistant
 
-**v1.8.0** · [Releases](https://github.com/tjg16/AIPhotoRestorationAssistant/releases) · [Changelog](CHANGELOG.md) · [Agent instructions](photorestoration/ai-photo-restoration-assistant/SKILL.md) · [MIT](LICENSE)
+**v1.9.0** · [Releases](https://github.com/tjg16/AIPhotoRestorationAssistant/releases) · [Changelog](CHANGELOG.md) · [Agent instructions](photorestoration/ai-photo-restoration-assistant/SKILL.md) · [MIT](LICENSE)
 
 Restore historic family photographs on your own computer. Run it from a terminal, a Python application, an Agent Skills client or a local MCP client. Original files stay untouched. Each successful restoration saves **one quality-100, 4:4:4 sRGB JPEG**. Alternatives are compared in memory. No contact sheets, masks, reports or separate before-and-after files are saved.
 
 ![Portable test status](https://github.com/tjg16/AIPhotoRestorationAssistant/actions/workflows/test.yml/badge.svg)
 
-## Color and surface repair in 1.8.0
+## Performance in 1.9.0
+
+Start with Local Intelligent, Thorough and Vivid for colorized family scans. Keep the default `--color-model auto` to compare all installed color models. One worker can use multiple CPU cores. The engine retains model sessions within a memory budget, scales inference threads to available CPUs and reads ahead up to 32 MiB of the next batch input. Reading a cloud placeholder can trigger a local download from your storage provider. No scans are sent to a model service.
+
+- On Apple silicon, NAFNet deblurring uses fixed 384-pixel tiles with Core ML when available. A comparison against the CPU on the first tile checks numerical agreement. Excessive drift or an inference failure switches to CPU. Full-image comparison, face safeguards and final JPEG verification remain active. The first run can include compilation.
+- With enough available memory, offline visual review can run alongside final quality checks. Python callers can also iterate over `review_stream(jobs)` to review a held image while the next renders. Each job is a tuple of source path, distinct destination and keyword options. Each result contains the source, saved path or None, report and its ReviewSession. Submit only authorized work. One future job may finish even if you stop iterating. Advancing never approves a held image. Keep one stream per process.
+- To revise a single guided photo, call `restore` again with the same ReviewSession, source and settings, changing only `color_guide`. Before approval, the last eligible guided restoration can stay in RAM. The cache reuses the pre-guide result, including face comparison data. If only selections change, it reapplies overlapping edits around both the old and new selections and renders that area. Full-image safety checks and encoding still run. Check `reused_restoration`, `reused_color_base` and `guide_bounds` in stages. Use the latest pending ID. Approval or `session.clear()` releases the intermediate cache. Clear the session after the job. Separate CLI invocations start fresh.
+- Optional `--color-model adaptive` compares two candidates first and may skip additional models when agreement is high and measured risks are low. Use with Thorough inferred color only. It can change the selected result. Compare pilots before choosing it. It is excluded from the full-quality default.
+
+### Five-photo development benchmark
+
+One local comparison on an M4 Mac with 24 GB RAM took 283.4 seconds on 1.8.0 and 189.8 seconds on 1.9.0, about 33% less elapsed time. Both runs used Local Intelligent, Thorough, Vivid, full automatic model comparison, the same per-image guides and the local Qwen advisor. Timings include rendering, local checks and comparison work, excluding human review and final writes. Model probes ran before the 1.9.0 trial, so a cold start may cost more.
+
+Four decoded outputs were identical across versions. The remaining output differed by an average of 0.042 per channel on a 0 to 255 scale. Changing one color region on that image took 2.14 seconds in the same session. This small trial cannot predict performance or quality on other photos. No family images are distributed.
+
+### Local hardware checks
+
+```sh
+photo-restore tune naf color
+photo-restore pilot scan.jpg --thorough --processing intelligent --colorize --color-strength 2 --details
+```
+
+The tune command uses generated inputs and installed models. It prints first-run and median warm timings, reported providers and differences from CPU. A model may fall back to CPU. No settings or test images are saved. You can also probe `scratch`, `ddcolor`, `artistic` and `deoldify`. Allow time for compilation. Synthetic agreement cannot establish quality on family photos.
+
+Use `PHOTO_THREADS` for a positive thread limit or zero for automatic selection. `PHOTO_COREML` replaces the default deblurring selection with a comma-separated list of optional Core ML models, for example `naf,color`. Extra models are experimental. Compare their results carefully. `RESTORE_CPU=1` disables ONNX acceleration. Set `PHOTO_CACHE=0`, `PHOTO_PREFETCH=0` or `PHOTO_OVERLAP=0` to turn off session reuse, input read-ahead or overlapping work respectively. The review queue remains available.
+
+## Color and surface repair
 
 During colorization, the engine keeps text detail by blending brightness across automatic text masks. This avoids pasting sepia rectangles onto clothing, faces and backgrounds. Explicit `--protect` boxes still preserve original pixels. Face retries first restore brightness detail while retaining the new color. If original face color has to return, check the flagged result for halos. Failed face checks still prevent saving.
 
@@ -22,7 +48,7 @@ photo-restore restore scan.jpg -o finished.jpg --processing intelligent --compac
 
 Local Intelligent holds the guided result for individual review. Add `--window` to review locally with a graphical desktop or use the review workflow below. Python and MCP accept the same object as `color_guide`. Batch and split reject shared guides. The guide is supplied in memory and does not create a sidecar. Keep each original and save only one approved JPG.
 
-## Local processing in 1.8.0
+## Local processing in 1.9.0
 
 **Recommended for family scans**. Choose Local Intelligent and thorough processing. If colorization is wanted, choose Vivid. Start with a small pilot. Choose a new destination for the actual run.
 
@@ -103,7 +129,7 @@ Use a 64-bit Python 3.11 or newer with compatible wheels. Python 3.11 or 3.13 is
 ```sh
 git clone https://github.com/tjg16/AIPhotoRestorationAssistant.git
 cd AIPhotoRestorationAssistant
-git switch --detach v1.8.0
+git switch --detach v1.9.0
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install ".[mcp]"
@@ -117,7 +143,7 @@ photo-restore restore "/path/to/scan.tif"
 ```powershell
 git clone https://github.com/tjg16/AIPhotoRestorationAssistant.git
 Set-Location AIPhotoRestorationAssistant
-git switch --detach v1.8.0
+git switch --detach v1.9.0
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install ".[mcp]"
 .\.venv\Scripts\photo-restore.exe doctor
@@ -125,7 +151,7 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\photo-restore.exe restore "C:\Photos\scan.tif"
 ```
 
-You can also install a downloaded release wheel with `python -m pip install "ai_photo_restoration_assistant-1.8.0-py3-none-any.whl[mcp]"` in a virtual environment. Omit `[mcp]` for a smaller command-line installation. Run `photo-restore models` after reviewing the terms below. `python -m photorestoration` works in place of `photo-restore`. Optional [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) must be available on PATH with English data. On macOS use `brew install tesseract`. On Debian or Ubuntu use `sudo apt install tesseract-ocr`.
+You can also install a downloaded release wheel with `python -m pip install "ai_photo_restoration_assistant-1.9.0-py3-none-any.whl[mcp]"` in a virtual environment. Omit `[mcp]` for a smaller command-line installation. Run `photo-restore models` after reviewing the terms below. `python -m photorestoration` works in place of `photo-restore`. Optional [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) must be available on PATH with English data. On macOS use `brew install tesseract`. On Debian or Ubuntu use `sudo apt install tesseract-ocr`.
 
 ## Processing options
 
@@ -404,7 +430,7 @@ Weights are separate downloads. The [manifest](photorestoration/models.py) lists
 - `photo-restore doctor` shows platform, provider availability, OCR and weight locations. Override the model folder with an absolute `PHOTO_MODELS` environment variable. By default the OS user data directory for AI Photo Restoration is used.
 - `photo-restore models` installs standard weights. For a smaller default setup use `photo-restore models yunet sface dbcnn_model naf`. Add lama, sr or color for the corresponding effects. The dbcnn_data file is included with dbcnn_model. Use `photo-restore models --verify` for all standard files, or name specific files to verify. If a checksum fails, move the suspect file aside and reinstall the affected model. Never bypass the checks.
 - Model setup and `photo-restore updates` use the network. Restoration uses local models. For an offline computer, transfer a verified environment's weights and compatible wheels through an approved channel. Never place family photos in the source checkout. Tesseract runs locally. Diagnostics may contain paths or bounding boxes. No facial feature database is saved.
-- ONNX Runtime uses the CPU by default, Core ML for supported Apple enlargement sessions and CUDA when a CUDA-enabled runtime reports it. `RESTORE_CPU=1` disables the accelerated ONNX paths. Reporting a provider does not guarantee GPU use for every operator. NVIDIA users should follow [ONNX Runtime's compatibility instructions](https://onnxruntime.ai/docs/execution-providers/CUDA-ExecutionProvider.html) for a matching GPU runtime instead of the CPU wheel. Do not install both in the same environment.
+- ONNX Runtime uses the CPU by default, Core ML for supported Apple enlargement and Apple silicon deblurring sessions and CUDA when a CUDA-enabled runtime reports it. `RESTORE_CPU=1` disables the accelerated ONNX paths. Reporting a provider does not guarantee GPU use for every operator. NVIDIA users should follow [ONNX Runtime's compatibility instructions](https://onnxruntime.ai/docs/execution-providers/CUDA-ExecutionProvider.html) for a matching GPU runtime instead of the CPU wheel. Do not install both in the same environment.
 - Tested locally on Apple Silicon. Portable CI exercises packaging, API, MCP, archival output and synthetic tests on macOS, Windows and Linux. Full model tests require weights and are separate. Performance varies by scan size and provider.
 
 ## Troubleshooting

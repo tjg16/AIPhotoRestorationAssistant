@@ -2,6 +2,14 @@
 
 Version numbers follow [Semantic Versioning](https://semver.org/). Dates are YYYY-MM-DD.
 
+## [1.9.0](https://github.com/tjg16/AIPhotoRestorationAssistant/releases/tag/v1.9.0) (2027-01-01)
+
+- Accelerate Apple silicon deblurring with fixed Core ML tiles, a first-tile CPU comparison and CPU fallback. Add local hardware timing with `photo-restore tune`.
+- Adapt inference threads and model retention to the computer, prefetch the next batch input and overlap local review with independent work.
+- Reuse the last eligible guided restoration in a Python ReviewSession. Recalculate changed selections with their feathered boundaries and recheck the full JPEG.
+- Add optional adaptive color comparison and a Python review stream. Full color comparison stays the default.
+- Keep every original intact and publish one quality-100 4:4:4 sRGB JPEG per completed photo.
+
 ## [1.8.0](https://github.com/tjg16/AIPhotoRestorationAssistant/releases/tag/v1.8.0) (2027-01-01)
 
 - Preserve brightness detail across automatic text masks without pasting back rectangular patches of scan color.

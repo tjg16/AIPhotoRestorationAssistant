@@ -3,7 +3,7 @@ name: ai-photo-restoration-assistant
 description: Restore faded, scratched, torn, noisy or blurry photographs and family scans on the local computer with automatic damage analysis, reference-guided face checks and ranked local treatments. Use for faithful historical photo repair, portrait enhancement, photo colorization, enlargement and print preparation. Deliver one high-quality JPEG per source.
 license: MIT
 metadata:
-  version: "1.8.0"
+  version: "1.9.0"
 ---
 
 # AI Photo Restoration Assistant
@@ -56,7 +56,13 @@ For flagged work, inspect enlarged crops as well as the whole image. Check faces
 
 For confirmed colors, uneven clothing, severe fading or heavy dust, use the [single-photo color guide](references/color-guide.md). Trace the relevant area on the actual scan. Treat guesses as estimates and never copy coordinates or colors to unrelated photographs. Recheck the affected area at high magnification. Keep guides and comparisons in memory.
 
-## On-device review in 1.8.0
+## Speed and quality in 1.9.0
+
+Keep the full model comparison for quality-sensitive work. Use one persistent local process for a batch. Leave automatic CPU and memory management, Apple silicon deblurring acceleration and prefetch enabled unless diagnostics show trouble. Use `photo-restore tune naf color` on installed weights for synthetic CPU and Core ML timing. Use `--color-model adaptive` only for an explicitly chosen speed tradeoff after a pilot. Keep full-resolution checks and all required reviews.
+
+For repeated color-guide edits, reuse the same Python ReviewSession before approval. Only the last eligible pre-guide restoration stays cached. Change only the guide, verify the new candidate, and approve its own pending ID. Clear the session after use. For a preauthorized list, Python review_stream can overlap one following render with current review. Do not queue any work awaiting a user decision. On a stop request, cancel further submissions and check any already started work.
+
+## On-device review
 
 1. Prefer full-resolution local work, `--thorough`, one worker, `--reviewer auto` and `--compact`. Keep Local Intelligent as the recommendation and Vivid as the recommendation after Yes. Retain the user's explicit choices. Enable `--orient` on mixed rotations if upright face evidence is appropriate. Colorize only after the user's selection. Never reduce a photo to lower token cost.
 2. Before a large or changed workflow, use `photo-restore pilot FILE ... --thorough --colorize --color-strength 2` with up to twelve authorized examples and the actual options. Substitute `--no-colorize` for No. Include previously difficult portraits, small faces, groups, outdoor scenes, uniforms, fading, clean controls and severe damage. Compare approved older output folders with repeated `--baseline DIR`. Capture detailed metrics locally, summarize exceptions only. A pilot writes no pictures and does not constitute Expert approval.

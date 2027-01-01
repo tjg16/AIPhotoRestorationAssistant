@@ -2,7 +2,7 @@
 
 from .review import ReviewRequired as ReviewRequired, ReviewSession as ReviewSession
 
-__version__ = "1.8.0"
+__version__ = "1.9.0"
 
 
 def restore(source, output=None, *, report=None, session=None, **options):
@@ -65,3 +65,54 @@ def restore(source, output=None, *, report=None, session=None, **options):
         return path
     except SystemExit as e:
         raise ValueError("Invalid options or failed restoration checks") from e
+
+
+def review_stream(jobs, *, limit_mib=128):
+    """Yield (source, path, report, session) with at most one render ahead.
+
+    Pass an authorized sequence of (source, destination, options) triples. Use
+    session.preview and session.approve only for individually reviewed holds.
+    No approval is inferred by advancing the iterator. Already started work
+    finishes on close. Use one stream per process.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+    import os
+    from pathlib import Path
+    from . import workers
+
+    def process(job):
+        source, destination, options = job
+        if (
+            destination is None
+            or options.get("visual_reviewed")
+            or options.get("window")
+        ):
+            raise ValueError("Use explicit destinations and individual review")
+        if options.get("processing", "intelligent") not in ("intelligent", "expert"):
+            raise ValueError("Review streams require Intelligent or Expert processing")
+        session = ReviewSession(limit_mib)
+        report = {}
+        try:
+            path = restore(
+                source, destination, session=session, report=report, **options
+            )
+        except ReviewRequired as exc:
+            report = exc.report
+            path = None
+        return source, path, report, session
+
+    items = list(jobs)
+    if len({Path(d).resolve() for _, d, _ in items if d is not None}) != len(items):
+        raise ValueError("Choose distinct destinations")
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        future = None
+        for i, job in enumerate(items):
+            result = (future or pool.submit(process, job)).result()
+            future = None
+            if (
+                i + 1 < len(items)
+                and workers.available() > 4500
+                and os.getenv("PHOTO_OVERLAP") != "0"
+            ):
+                future = pool.submit(process, items[i + 1])
+            yield result

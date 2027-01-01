@@ -391,7 +391,16 @@ def paired(source, decoded, rows, a):
     ):
         from . import localvision
 
-        localvision.advise(sample, result, a)
+        if getattr(a, "review_task", None) is None:
+            localvision.advise(sample, result, a)
+        else:
+            task, report = a.review_task
+            a.review_task = None
+            task.result()
+            a.stages.update(report.stages)
+            a.stages["overlapped_review"] = True
+            a.reasons.extend(report.reasons)
+            a.advisories.extend(report.advisories)
 
 
 def border(rgb, mask):

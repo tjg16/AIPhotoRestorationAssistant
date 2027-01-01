@@ -177,7 +177,9 @@ def group(command, args):
 
     signals = collections.Counter()
     counts = dict(saved=0, verified=0, referred=0, screened=0)
-    for f, box, dest in jobs:
+    from .workers import prefetch
+
+    for f, box, dest in prefetch(jobs):
         opts.visual_reviewed = False
         opts.source, opts.output = f, dest
         try:
@@ -252,11 +254,21 @@ def dispatch():
     argv = sys.argv[1:]
     if not argv or argv[0] in ("-h", "--help"):
         print(
-            "photo-restore {reviewer,pilot,inventory,verify,restore,batch,split,genealogy,preflight,models,doctor,updates,benchmark,install-skill} ..."
+            "photo-restore {tune,reviewer,pilot,inventory,verify,restore,batch,split,genealogy,preflight,models,doctor,updates,benchmark,install-skill} ..."
         )
         print("Run photo-restore restore --help for image options.")
         return
     cmd = argv.pop(0)
+    if cmd == "tune":
+        from . import workers
+
+        p = argparse.ArgumentParser(prog="photo-restore tune")
+        p.add_argument(
+            "models",
+            nargs="+",
+            choices=["ddcolor", "artistic", "color", "deoldify", "naf", "scratch"],
+        )
+        return workers.tune(p.parse_args(argv).models)
     if cmd == "pilot":
         from . import pilot
 

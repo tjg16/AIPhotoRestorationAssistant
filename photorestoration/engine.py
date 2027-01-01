@@ -59,7 +59,7 @@ color.add_argument(
 )
 p.add_argument(
     "--color-model",
-    choices=("auto", "blend", "ddcolor", "artistic", "deoldify", "tiny"),
+    choices=("auto", "adaptive", "blend", "ddcolor", "artistic", "deoldify", "tiny"),
     default="auto",
 )
 p.add_argument(
@@ -327,6 +327,10 @@ def render(a, region=None):
         not a.color_guide or not a.colorize or a.mode == "archival" or a.raw_color
     ):
         raise ValueError("Use a single-photo guide with inferred color")
+    if a.color_model == "adaptive" and (
+        not a.thorough or a.raw_color or not a.colorize
+    ):
+        raise ValueError("Adaptive comparison requires Thorough colorization")
     if a.tint and not a.colorize:
         raise ValueError("Use --colorize with --tint")
     if a.mode == "archival" and (
@@ -391,6 +395,23 @@ def render(a, region=None):
         p.error("Invalid DPI")
     pillow_heif.register_heif_opener()
     profile = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB"))
+    from . import workers
+
+    cache_key = workers.retry_key(a, region)
+    if cache_key is not None and a.session.base is not None:
+        import copy
+
+        key, report, state, fields = a.session.base
+        if (
+            key == cache_key
+            and workers.available() > 2500
+            and os.getenv("PHOTO_CACHE") != "0"
+        ):
+            stages, a.reasons, a.advisories = copy.deepcopy(report)
+            a.stages.update(stages)
+            a.stages["reused_restoration"] = True
+            return finalize(a, region, dest, profile, *state, fields)
+        a.session.base = None
     with Image.open(a.source) as raw:
         if raw.width * raw.height > 80000000:
             p.error("Use a smaller working scan under 80 MP")
@@ -728,13 +749,28 @@ def render(a, region=None):
             rgb = inspection.objects(rgb, material)
             a.stages["guided_seeds"] += len(material)
             hints.extend(item[1:] for item in material)
+    fields = None
+    if cache_key is not None:
+        workers.remember_base(a, cache_key, source, rgb, protected, guard, mono, hints)
+        if a.session.base is not None:
+            fields = a.session.base[-1]
+    return finalize(
+        a, region, dest, profile, source, rgb, protected, guard, mono, hints, fields
+    )
+
+
+def finalize(
+    a, region, dest, profile, source, rgb, protected, guard, mono, hints, fields
+):
+    from . import archive, conservation, inspection, guided
+
     if a.color_guide:
         import json as guide_json
 
         if not a.colorize or not a.stages["inference"]:
             raise ValueError("Regional guide requires inferred color")
         plan = guide_json.loads(a.color_guide)
-        rgb = guided.apply(rgb, plan)
+        rgb = guided.apply(rgb, plan, fields, a.stages)
         a.reasons.append("guided color review")
     if a.tint:
         rgb = film.palette(rgb, a.tint)
@@ -843,6 +879,11 @@ def render(a, region=None):
         break
     else:
         p.error("Final JPEG face check failed after gentler retries")
+    from . import workers
+
+    a.review_task = None
+    if guard is not None and (not a.preview or a.focus_preview):
+        a.review_task = workers.start_review(source, decoded, a)
     if a.colorize:
         flags = scene.audit(
             decoded,

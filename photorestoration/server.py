@@ -35,7 +35,7 @@ def create(root):
         mode: Literal["faithful", "archival", "enhanced", "reconstructed"] = "faithful",
         colorize: bool | None = None,
         color_model: Literal[
-            "auto", "blend", "ddcolor", "artistic", "deoldify", "tiny"
+            "auto", "adaptive", "blend", "ddcolor", "artistic", "deoldify", "tiny"
         ] = "auto",
         color_strength: float | None = None,
         stroke: list[tuple[int, int, int, int, int]] | None = None,

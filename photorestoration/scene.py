@@ -219,7 +219,7 @@ def compare(rgb, rows, model, report=None):
     regions.extend(masks_for_faces((h, w), [r]) for r in boxes[:12])
     names = (
         [model]
-        if model != "auto"
+        if model not in ("auto", "adaptive")
         else [
             n
             for n in ("ddcolor", "artistic", "deoldify", "color")
@@ -231,9 +231,23 @@ def compare(rgb, rows, model, report=None):
     trials = []
     for name in names:
         inferred = lab(models.colorize(small, name))
-        penalty, score, _ = inspect(inferred, face)
+        penalty, score, metrics = inspect(inferred, face)
         assess.log("Color candidate", name, "penalty", round(score, 4))
         trials.append((score, name, inferred[:, :, 1:].copy(), penalty))
+        if model == "adaptive" and len(trials) == 2 and len(names) > 2:
+            # Early exit only for low-risk, mutually consistent predictions.
+            delta = length(trials[0][2] - trials[1][2])
+            if (
+                max(t[0] for t in trials) < 0.18
+                and metrics["cast"] < 1
+                and metrics["face"] < 0.03
+                and metrics["bleed"] < 0.01
+                and np.percentile(delta, 95) < 10
+                and all(delta[r].mean() < 6 for r in regions if r.any())
+            ):
+                if report is not None:
+                    report["color_early_exit"] = True
+                break
     # Avoid rewarding a washed-out candidate just because the scene is
     # dominated by a colorful object. Look for cross-model agreement.
     if len(trials) > 1:

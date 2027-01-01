@@ -135,6 +135,8 @@ def balance(a, stain, force, subdued=False):
 
 def deblur(a):
     net = models.session("naf")
+    accelerated = "CoreMLExecutionProvider" in net.get_providers()
+    cpu = None
     y = gray(a)
     h, w = y.shape
     pad = 48
@@ -145,7 +147,27 @@ def deblur(a):
         for l in range(0, w, step):
             tile = src[t : t + 384, l : l + 384]
             x = np.repeat(tile[None, None], 3, axis=1).astype("float32") / 255
-            pred = net.run(None, {"input": x})[0][0].mean(0) * 255
+            try:
+                pred = net.run(None, {"input": x})[0][0].mean(0) * 255
+                if accelerated and (not np.isfinite(pred).all() or (t == 0 and l == 0)):
+                    cpu = models.open_session("naf", cpu_only=True)
+                    baseline = cpu.run(None, {"input": x})[0][0].mean(0) * 255
+                    if (
+                        not np.isfinite(pred).all()
+                        or np.max(np.abs(baseline - pred)) > 0.25
+                    ):
+                        raise ValueError("Accelerator failed tile agreement check")
+                    pred = baseline
+                    if models.audit.get() is not None:
+                        models.audit.get()["naf_cpu_check"] = True
+            except Exception:
+                if not accelerated:
+                    raise
+                net = cpu or models.open_session("naf", cpu_only=True)
+                accelerated = False
+                if models.audit.get() is not None:
+                    models.audit.get()["naf_cpu_fallback"] = True
+                pred = net.run(None, {"input": x})[0][0].mean(0) * 255
             target = dst[t : t + step, l : l + step]
             delta = np.clip(pred - tile, -30, 30)[
                 pad : pad + target.shape[0], pad : pad + target.shape[1]

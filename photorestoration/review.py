@@ -109,9 +109,11 @@ class ReviewSession:
         if not 1 <= limit_mib <= 512:
             raise ValueError("Invalid review cache size")
         self.cap = limit_mib * 1024**2
+        self.base = None
         self.pending = OrderedDict()
 
     def clear(self):
+        self.base = None
         self.pending.clear()
 
     def remember(self, a, region, dest, buf):
@@ -161,6 +163,7 @@ class ReviewSession:
         a.visual_reviewed = True
         finish(a, region)
         result = engine.publish(a, region, io.BytesIO(data), a.output)
+        self.base = None
         del self.pending[key]
         return result
 

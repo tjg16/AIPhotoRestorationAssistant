@@ -35,25 +35,52 @@ def clean_dust(y):
     )
 
 
-def apply(rgb, guide):
+def apply(rgb, guide, cache=None, stages=None):
     """Luminance-aware feathered Lab swatches in oriented image coordinates."""
-    field = lab(rgb)
+    import json
+
+    h, w = rgb.shape[:2]
+    validate(guide, (w, h))
+    key = json.dumps({k: v for k, v in guide.items() if k != "regions"}, sort_keys=True)
+    if cache is not None and key in cache:
+        field = cache[key].copy()
+        if stages is not None:
+            stages["reused_color_base"] = True
+    else:
+        field = lab(rgb)
+        l = field[:, :, 0]
+        ab = field[:, :, 1:]
+        h, w = l.shape
+        if guide.get("dust"):
+            l[:] = clean_dust(np.rint(l * 2.55).astype("uint8")) / 2.55
+        if guide.get("fabric"):
+            fabric_dust(l, guide["fabric"])
+        if guide.get("faded"):
+            low, high = np.percentile(l, [1, 99.6])
+            if high - low > 15:
+                l[:] = np.clip(
+                    0.2 * l + 0.8 * (8 + 85 * (l - low) / (high - low)), 2, 99
+                )
+                l[:] += 0.32 * (l - cv.GaussianBlur(l, (0, 0), 12))
+        retain = float(guide.get("retain", 0.7))
+        ab[:] = cv.GaussianBlur(ab, (0, 0), 4) * retain
+        if cache is not None and field.nbytes <= 96 * 1024**2:
+            cache.clear()
+            cache[key] = field.copy()
     l = field[:, :, 0]
     ab = field[:, :, 1:]
-    h, w = l.shape
-    validate(guide, (w, h))
-    if guide.get("dust"):
-        l[:] = clean_dust(np.rint(l * 2.55).astype("uint8")) / 2.55
-    if guide.get("fabric"):
-        fabric_dust(l, guide["fabric"])
-    if guide.get("faded"):
-        low, high = np.percentile(l, [1, 99.6])
-        if high - low > 15:
-            l[:] = np.clip(0.2 * l + 0.8 * (8 + 85 * (l - low) / (high - low)), 2, 99)
-            l[:] += 0.32 * (l - cv.GaussianBlur(l, (0, 0), 12))
-    retain = float(guide.get("retain", 0.7))
-    ab[:] = cv.GaussianBlur(ab, (0, 0), 4) * retain
-    for a, b, weight, blur, points in guide["regions"]:
+    regions = guide["regions"]
+    previous = cache.get("last") if cache is not None and key in cache else None
+    bounds = (0, 0, w, h)
+    if previous:
+        old, output = previous
+        bounds = changed_area(old, regions, w, h)
+        if stages is not None:
+            stages["guide_bounds"] = list(bounds)
+        if bounds == (0, 0, 0, 0):
+            return output.copy()
+    x0, y0, x1, y1 = bounds
+    for a, b, weight, blur, points in regions:
         mask = np.zeros((h, w), np.uint8)
         if len(points) == 4:
             cv.ellipse(mask, tuple(points[:2]), tuple(points[2:]), 0, 0, 360, 255, -1)
@@ -62,10 +89,46 @@ def apply(rgb, guide):
         x, y, r, t = cv.boundingRect(mask)
         pad = blur * 4
         sl = np.s_[max(0, y - pad) : y + t + pad, max(0, x - pad) : x + r + pad]
+        if x + r + pad <= x0 or y + t + pad <= y0 or x - pad >= x1 or y - pad >= y1:
+            continue
         m = cv.GaussianBlur(mask[sl].astype(np.float32), (0, 0), blur) * (weight / 255)
         ab[sl] += m[:, :, None] * (np.array([a, b], np.float32) - ab[sl])
     ab[:] *= np.minimum(1, np.minimum(l / 15, (100 - l) / 12)).clip(0, 1)[:, :, None]
-    return render(field)
+    if previous:
+        result = output.copy()
+        result[y0:y1, x0:x1] = render(field[y0:y1, x0:x1])
+    else:
+        result = render(field)
+    if cache is not None and key in cache:
+        import copy
+
+        cache["last"] = (copy.deepcopy(regions), result.copy())
+    return result
+
+
+def changed_area(old, new, w, h):
+    """Include both old and new selections and their complete feather halos."""
+    from itertools import zip_longest
+
+    left, top, right, bottom = w, h, 0, 0
+    for before, after in zip_longest(old, new):
+        if before == after:
+            continue
+        for row in (before, after):
+            if row is None:
+                continue
+            points = row[4]
+            if len(points) == 4:
+                x, y, u, v = points
+                points = [x - u, y - v, x + u, y + v]
+            pad = 4 * row[3] + 4
+            left = min(left, min(points[::2]) - pad)
+            top = min(top, min(points[1::2]) - pad)
+            right = max(right, max(points[::2]) + pad + 1)
+            bottom = max(bottom, max(points[1::2]) + pad + 1)
+    if not right:
+        return (0, 0, 0, 0)
+    return max(0, left), max(0, top), min(w, right), min(h, bottom)
 
 
 def fabric_dust(l, polygon):
