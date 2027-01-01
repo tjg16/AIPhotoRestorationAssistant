@@ -2,6 +2,13 @@
 
 Version numbers follow [Semantic Versioning](https://semver.org/). Dates are YYYY-MM-DD.
 
+## [2.0.0](https://github.com/tjg16/AIPhotoRestorationAssistant/releases/tag/v2.0.0) (2027-01-01)
+
+- Change the interactive menu to Fully Cloud AI Processing, Hybrid Intelligent (default) and Local Processing Only. Retain explicit local API and review flags.
+- Add offline routing, optional bounded provider calls, whole-frame reference checks, damage-sensitive color and repair blending, source and reference face protection, conservative retries and review-bound publication.
+- Require individual review of every externally edited result. Keep generative face replacement out of automatic routes.
+- Add the [processing manual](docs/HYBRID.md), privacy guidance and synthetic regression tests. Upgrade the package and skill together. Existing integrations should keep passing explicit local review options.
+
 ## [1.10.0](https://github.com/tjg16/AIPhotoRestorationAssistant/releases/tag/v1.10.0) (2027-01-01)
 
 - Reuse CPU verification sessions, cache compiled Core ML models and check multiple tiles with full CPU replay on disagreement.

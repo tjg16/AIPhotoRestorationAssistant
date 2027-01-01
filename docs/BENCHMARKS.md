@@ -2,6 +2,12 @@
 
 [Manual index](../README.md#manuals) · [Gates](QUALITY_ASSURANCE.md) · [Earlier comparison](reference.md#five-photo-development-benchmark)
 
+## Hybrid Intelligent 2.0.0
+
+Five private family scans on an M4 Mac with 24 GB were screened and rendered against previously authorized cloud edits. All five routed to Hybrid. Two used extensive cleanup, two used traced scratch corrections and one included a protected inscription. A warm in-memory run took about 2.4 seconds for local screening, reference blending, encoding and decoding. This excludes the earlier cloud generation, human review, tuning and publication. No new remote latency, cost or throughput was measured.
+
+Mean grayscale SSIM against the original measured 0.830 overall and 0.989 across manually selected facial regions, averaging region scores within each photograph first. The earlier prototype measured 0.807 and 0.935 respectively. Comparisons use a 768-pixel long edge, original aspect ratio and an 11-pixel Gaussian window with sigma 1.5. Tonal changes, alignment and unrepaired damage affect the scores. These numbers do not measure identity or historical truth. A low-detail three-person portrait triggered a two versus three detection warning. Original softness and some surface damage remained. The synthetic missed-subject regression is public. The photographs and coordinates stay private.
+
 ## Public evaluation
 
 From a checkout with the developer dependencies installed, run the following commands separately. The first works offline. The second retrieves 50 small public images with curl. The third uses installed models and temporary test files. The optional LPIPS path requires a separate compatible torch, torchvision and lpips environment and may download AlexNet weights. Obtain approval first.

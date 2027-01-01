@@ -107,7 +107,7 @@ class TestUpdate(unittest.TestCase):
         import io, json
         from photorestoration import setup
 
-        for version in ("2.0.0", "1.99.0"):
+        for version in ("3.0.0", "2.99.0"):
             name = f"ai_photo_restoration_assistant-{version}-py3-none-any.whl"
             entry = {
                 "tag_name": "v" + version,

@@ -2,6 +2,10 @@
 
 [Manual index](../README.md#manuals) · [Measurements](BENCHMARKS.md)
 
+## Hybrid and cloud scheduling
+
+Use [the offline plan](HYBRID.md#first-run) to count eligible requests before authorizing a batch. The provider queue allows one to three concurrent calls and defaults to two. Keep local review sequential. Measure selection, remote latency, retries, local rendering, review and verified export separately. A cached reference bypasses all network time and cannot establish service speed or savings.
+
 ## Measure on the target computer
 
 Run in the environment that will process the photos. Verify installed weights first. The pilot requires an authorized input and writes no photo.

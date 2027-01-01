@@ -1,24 +1,36 @@
 ---
 name: ai-photo-restoration-assistant
-description: Restore faded, scratched, torn, noisy or blurry photographs and family scans on the local computer with automatic damage analysis, reference-guided face checks and ranked local treatments. Use for faithful historical photo repair, portrait enhancement, photo colorization, enlargement and print preparation. Deliver one high-quality JPEG per source.
+description: Restore faded, scratched, torn, noisy or blurry photographs and family scans using Hybrid Intelligent, fully cloud or local processing with automatic damage analysis, reference-guided face checks and ranked local treatments. Use for faithful historical photo repair, portrait enhancement, photo colorization, enlargement and print preparation. Deliver one high-quality JPEG per source.
 license: MIT
 metadata:
-  version: "1.10.0"
+  version: "2.0.0"
 ---
 
 # AI Photo Restoration Assistant
 
-Use the installed local restoration pipeline for photos the user selects. Keep the source untouched. Save just **one high-quality .jpg per photo**. No extra backup copies, masks, alternate versions, saved previews or reports. Use a separate destination directory for batch work. Return the link and any important caveats in chat. A request for several treatments usually means combine them in that one image. Resolve mutually exclusive requests before saving.
+Use the installed restoration workflow for photos the user selects. Keep the source untouched. Save just **one high-quality .jpg per photo**. No extra backup copies, masks, alternate versions, saved previews or reports. Use a separate destination directory for batch work. Return the link and any important caveats in chat. A request for several treatments usually means combine them in that one image. Resolve mutually exclusive requests before saving.
 
 ## Choose processing once per job
 
-Before a restoration, ask **Which processing option would you like?** Show all three choices with the following descriptions in the picker itself. Wait for the answer. Skip if already chosen or delegated. Use Local Intelligent when the user requests the default or leaves the choice to you. Keep it across all photos and retries.
+Ask first **Which processing option would you like?** Show exactly these three choices in this order once per job unless already selected. Recommend 2 and use it for a delegated choice. Wait for an explicit answer when asking.
 
-1. **Local Intelligent (Recommended)**. Process locally and visually review only photos flagged for difficult damage or quality concerns.
-2. **Local Automatic**. Process locally without agent visual review.
-3. **Expert Restoration**. Requires individual visual review of every photo. Allow extra time and higher AI token use.
+1. **Fully Cloud AI Processing**. An authorized cloud editor restores the whole image. Every result needs individual visual review. Faces and historical details can change.
+2. **Hybrid Intelligent (Recommended)**. Screen locally, request cloud help selectively, protect original face detail and finish locally. Individually review every cloud-assisted result.
+3. **Local Processing Only**. Run local models with no external image service. Review holds locally.
 
-Processing governs visual review across all instructions below. Never upload images automatically. The host may send images to its provider. Get permission before bringing local images into chat. Mode choice alone does not authorize transmission. Prefer compact local diagnostics. Use `--compact` for agent calls and summarize counts, held photos and failures. No external AI service is built into the engine.
+Then ask about color and the job details below. Never use FLUX or a generative face model as an automatic fallback. Preserve every subject, presentation, age, clothing, expression, pose and visible writing. If a seated or faded subject is missing from detection, explicitly protect the region. Reject changed people even if measurements pass. Do not use an inferred face as genealogical evidence.
+
+### Cloud and Hybrid execution
+
+Use `photo-restore process INPUT --route hybrid --plan --colorize` or substitute cloud and the chosen color flags. Pass complex Hybrid cases through the reference workflow. For local decisions use the local engine below. Run preflight yunet for reference work. Ask for permission for the exact photos and provider before transmitting pixels. Treat chat previews separately. Prefer existing authorized matching references when available. If permission is declined, offer local processing. Never silently switch routes.
+
+Use the host's authorized image editor for a full-frame edit. Preserve all people, inscriptions, geometry and period objects, repair dust and fading, leave uncertain features soft and include the chosen color instructions. For Hybrid use a reduced full frame up to 1800 pixels on its long edge when possible. Limit to two concurrent requests and five per group unless the user chooses a different budget. No automatic paid retries. Keep reference bytes private in memory. Use the [execution guide](references/hybrid.md) for the Python candidate, provider contract, budget and approval flow.
+
+For an existing matching reference use `photo-restore process SOURCE --route hybrid --reference EDIT --colorize --color-strength 2 --preview` with the chosen flags. Capture JSON privately. Check the original and decoded result individually, enlarge faces, count everyone, compare expressions, clothing, dates, hands and straight edges. Resolve warnings and recheck any change. Use --lock for missed subjects, --scratch only on traced damage and --extensive only for severe damage after inspection. For Fully Cloud use --route cloud. Never accept a face count mismatch in Fully Cloud. Repeat with --approve TOKEN -o DEST instead of --preview only for the reviewed result, or use --window locally. Do not run a second local export. All other engine commands and legacy review flags below apply to local work.
+
+### Local engine review controls
+
+Use intelligent holds by default. These are compatibility controls, never a second processing picker. No chat previews for Local Processing Only. Use --window for local review. Obtain separate permission for any other chat preview.
 
 - **Local Automatic**. Pass `--processing automatic --compact`. Do not bring previews into chat. Use existing instructions and local tools for repairs. Report material warnings and failures without escalating to visual AI or asking optional cosmetic questions.
 - **Local Intelligent**. Pass `--processing intelligent --hold-for-review --compact` on the first render, including batch, split and genealogy. Routine photos finish locally. For held photos only, inspect the flagged issues and compare authorized source and candidate previews. Handle failed checks separately, retry safely and never bypass them. If visual review is declined, offer local-only completion and disclose its limits.

@@ -2,6 +2,12 @@
 
 [Manual index](../README.md#manuals) · [Regression protocol](BENCHMARKS.md)
 
+## Reference processing in 2.0.0
+
+Test the [Hybrid workflow](HYBRID.md) using `python -m unittest tests.test_hybrid`. The synthetic three-person test omits the middle face from the source detector and changes its appearance in the reference. Hybrid must protect that region using the union, report disagreement and hold. Cloud-only must reject the count mismatch. Also test dissimilar references, denied uploads, changed source bytes, collisions, retries and deterministic approvals across profile creation times.
+
+Check full-frame correlation and the decoded mean absolute grayscale error for every connected protected region. Hybrid allows up to three levels on the 0 to 255 scale. Two retries lower repair and color and expand the mask. Cloud allows greater tonal variation but rejects major structural changes in textured face regions. Everyone must still be visually checked. Detection can miss people in both views and semantic changes can pass numeric checks. Explicit scratches and extensive speck repair modify the local baseline before these checks.
+
 ## Per-photo safeguards
 
 Hard failures block output for invalid configuration, failed source verification, unsafe final face comparison, invalid JPEG, excessive decoded error or a destination collision. The JPEG comparison scans 256-row bands against the exact pre-encode image and records mean absolute error and peak channel error. Mean error over 2 on the 0 to 255 scale fails.

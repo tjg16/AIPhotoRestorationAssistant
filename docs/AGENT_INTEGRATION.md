@@ -2,6 +2,10 @@
 
 [Manual index](../README.md#manuals) · [CLI and MCP setup](reference.md#use-from-other-ai-agents)
 
+## Version 2.0.0
+
+Offer Fully Cloud AI Processing, Hybrid Intelligent (recommended) and Local Processing Only in that order. Follow the [provider and candidate API](HYBRID.md#agent-integration). Confirm uploads separately. Keep a private per-item review in memory and publish one approved JPEG. Never use a generated appearance to identify a relative. Existing restore, genealogy and MCP callers keep their local contracts. The controls below apply to those callers.
+
 Use an installed skill with a local command runner, an MCP client supporting stdio or a Python host. For Codex and compatible skill hosts, install the runtime and use `photo-restore install-skill ~/.codex/skills` for a new installation. A Claude desktop client with local MCP support can use the [server configuration](reference.md#mcp-server) with a dedicated photo root. A remote chat by itself has no local filesystem.
 
 Ask for processing mode, color choice and strength, known hues, facial treatment and any confirmed later markings. Explain that Expert requires individual visual review of every photograph. Local Intelligent holds flagged work when used with a session. A hold never counts as a saved image.

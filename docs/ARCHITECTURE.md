@@ -2,6 +2,14 @@
 
 [Manual index](../README.md#manuals) · [Processing choices](reference.md#processing-options)
 
+## Routing and reference engine in 2.0.0
+
+`workflow.main` selects [processing location](HYBRID.md). A scan passes through local screening before any optional provider. `hybrid.plan` uses grayscale contrast, median residuals, highlight coverage and color spread. These are heuristics. A supplied reference explicitly selects reference processing. A local decision enters the established engine below.
+
+`hybrid.schedule` limits concurrent provider calls. Only the main thread reviews and publishes. Reference processing rejects incompatible aspect ratios and weak intensity correlation. Hybrid tests smoothed dense optical flow, keeping simple scaling when strain is high or correlation improvement is small. Local mismatch reduces reconstruction away from damaged areas. The union of both YuNet detections, five landmarks per detection and manual locks protects scan luminance. A feather outside each core blends repairs. Brightness and chroma are treated separately. The cloud-only path retains the provider image and uses registration for verification.
+
+Each candidate includes its decoded quality report. A source digest and candidate JPEG form the review token. Closing the window discards a candidate. Publication rechecks the original, verifies bytes and uses a no-replace hard link. Reference processing is independent of local engine receipts, XMP, MCP and proofing.
+
 ## One photo through the system
 
 1. The CLI, Python API and MCP adapter share the parser and engine. The host owns the consent conversation. The genealogy adapter adds a rights check.

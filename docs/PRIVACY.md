@@ -2,6 +2,10 @@
 
 [Manual index](../README.md#manuals) · [Model terms](MODEL_REFERENCE.md)
 
+## External editing in 2.0.0
+
+`process --plan` and existing references need no upload. A provider executable is a trusted program with the permissions of the current user. Confirm service, exact photos, processing terms, cost and retention first. The CLI requires both an explicit provider and `--allow-upload`. It sends a PNG of the oriented frame without EXIF and a restoration prompt. Hybrid caps its long edge at 1800 px. Cloud uses the full frame. The image can contain faces and writing. A host using its own tools must enforce the same permissions. Prefer the desktop review window to avoid terminal capture of base64 previews. See [provider contract](HYBRID.md#cloud-handoff-and-budget).
+
 | Boundary | What crosses it | Control |
 |---|---|---|
 | Local engine | Authorized paths, decoded pixels, face descriptors and candidate JPEG buffers | Scope the job to the intended files. Clear sessions when finished. |

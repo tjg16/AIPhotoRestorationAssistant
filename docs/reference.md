@@ -66,7 +66,7 @@ Local Intelligent holds the guided result for individual review. Add `--window` 
 
 ## Local processing in 1.9.0
 
-**Recommended for family scans**. Choose Local Intelligent and thorough processing. If colorization is wanted, choose Vivid. Start with a small pilot. Choose a new destination for the actual run.
+**Local engine settings for family scans**. Use Local Intelligent and thorough processing when processing locally. If colorization is wanted, choose Vivid. Start with a small pilot. Choose a new destination for the actual run.
 
 ```sh
 photo-restore pilot portrait.tif group.jpg outdoor.jpg --thorough --colorize --color-strength 2
@@ -145,7 +145,7 @@ Use a 64-bit Python 3.11 or newer with compatible wheels. Python 3.11 or 3.13 is
 ```sh
 git clone https://github.com/tjg16/AIPhotoRestorationAssistant.git
 cd AIPhotoRestorationAssistant
-git switch --detach v1.10.0
+git switch --detach v2.0.0
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install ".[mcp]"
@@ -159,7 +159,7 @@ photo-restore restore "/path/to/scan.tif" --compact
 ```powershell
 git clone https://github.com/tjg16/AIPhotoRestorationAssistant.git
 Set-Location AIPhotoRestorationAssistant
-git switch --detach v1.10.0
+git switch --detach v2.0.0
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install ".[mcp]"
 .\.venv\Scripts\photo-restore.exe doctor
@@ -167,15 +167,15 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\photo-restore.exe restore "C:\Photos\scan.tif" --compact
 ```
 
-You can also install a downloaded release wheel with `python -m pip install "ai_photo_restoration_assistant-1.10.0-py3-none-any.whl[mcp]"` in a virtual environment. Omit `[mcp]` for a smaller command-line installation. Run `photo-restore models` after reviewing the terms below. `python -m photorestoration` works in place of `photo-restore`. Optional [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) must be available on PATH with English data. On macOS use `brew install tesseract`. On Debian or Ubuntu use `sudo apt install tesseract-ocr`.
+You can also install a downloaded release wheel with `python -m pip install "ai_photo_restoration_assistant-2.0.0-py3-none-any.whl[mcp]"` in a virtual environment. Omit `[mcp]` for a smaller command-line installation. Run `photo-restore models` after reviewing the terms below. `python -m photorestoration` works in place of `photo-restore`. Optional [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) must be available on PATH with English data. On macOS use `brew install tesseract`. On Debian or Ubuntu use `sudo apt install tesseract-ocr`.
 
 ## Processing options
 
-The skill and interactive terminal ask once per job. Press Enter for **Local Intelligent**. Agents can pass the choice explicitly. The processing option determines visual review, while `--mode` chooses the restoration treatment and `--thorough` adds local analysis.
+The skill and interactive terminal ask once per job. Press Enter for **Hybrid Intelligent**. The three routes are Fully Cloud AI Processing, Hybrid Intelligent and Local Processing Only. See the [2.0.0 manual](HYBRID.md) for process, approval, cost limits and provider integration. The following table covers lower-level local review controls. Agents can pass the choice explicitly. The processing option determines visual review, while `--mode` chooses the restoration treatment and `--thorough` adds local analysis.
 
 | Option | CLI value | Visual review |
 |---|---|---|
-| **Local Intelligent (recommended default)** | `intelligent` | Only flagged photographs need review. Routine results finish locally. |
+| **Local Intelligent** | `intelligent` | Only flagged photographs need review. Routine results finish locally. |
 | Local Automatic | `automatic` | No agent visual review. Local safety checks and warnings still apply. |
 | Expert Restoration | `expert` | **Requires individual visual review of every photo** and enables thorough processing. Allow extra time and AI tokens when using an agent. |
 
@@ -446,7 +446,7 @@ Weights are separate downloads. The [manifest](../photorestoration/models.py) li
 
 - `photo-restore doctor` shows platform, provider availability, OCR and weight locations. Override the model folder with an absolute `PHOTO_MODELS` environment variable. By default the OS user data directory for AI Photo Restoration is used.
 - `photo-restore models` installs standard weights. For a smaller default setup use `photo-restore models yunet sface dbcnn_model naf`. Add lama, sr or color for the corresponding effects. The dbcnn_data file is included with dbcnn_model. Use `photo-restore models --verify` for all standard files, or name specific files to verify. If a checksum fails, move the suspect file aside and reinstall the affected model. Never bypass the checks.
-- Model setup and `photo-restore updates` use the network. Restoration uses local models. For an offline computer, transfer a verified environment's weights and compatible wheels through an approved channel. Never place family photos in the source checkout. Tesseract runs locally. Diagnostics may contain paths or bounding boxes. No facial feature database is saved.
+- Model setup and `photo-restore updates` use the network. The local engine uses installed models. Authorized external editors can send pixels over the network. For an offline computer, transfer a verified environment's weights and compatible wheels through an approved channel. Never place family photos in the source checkout. Tesseract runs locally. Diagnostics may contain paths or bounding boxes. No facial feature database is saved.
 - ONNX Runtime uses the CPU by default, Core ML for supported Apple enlargement and Apple silicon deblurring sessions and CUDA when a CUDA-enabled runtime reports it. `RESTORE_CPU=1` disables the accelerated ONNX paths. Reporting a provider does not guarantee GPU use for every operator. NVIDIA users should follow [ONNX Runtime's compatibility instructions](https://onnxruntime.ai/docs/execution-providers/CUDA-ExecutionProvider.html) for a matching GPU runtime instead of the CPU wheel. Do not install both in the same environment.
 - Tested locally on Apple Silicon. Portable CI exercises packaging, API, MCP, archival output and synthetic tests on macOS, Windows and Linux. Full model tests require weights and are separate. Performance varies by scan size and provider.
 
@@ -468,7 +468,7 @@ photo-restore batch scans finished --resume --processing intelligent --hold-for-
 
 `--resume` enables `--receipt`. An embedded job fingerprint covers source bytes, region, processing settings, version and available model revisions. A separate embedded digest checks the JPEG bytes with its own digest slot blanked. A matching JPEG is decoded and checked before reuse, including after a simple rename in a batch. These are integrity checks, not signed credentials. A changed setting, edited file or missing receipt can require reconciliation. Use the same flags, including the hold flag, on individual approvals. Resolve duplicate inputs and preserve manual edits before continuing. Each new invocation enumerates the current directory. Keep a fixed selection in the calling agent if the source folder is growing.
 
-By default, an XMP description states the treatment and software version. It excludes family names, paths, exact dates, GPS, reference labels and facial features. `--receipt` adds a linkable opaque job identifier, integrity value and review bit for private use. Omit receipts for sharing. Use `--no-provenance` for no disclosure metadata. It cannot be combined with resume or receipt. Sharing services may strip metadata. Repeat important disclosures in the album description and check filenames and identifying details.
+For the local engine, an XMP description states the treatment and software version. It excludes family names, paths, exact dates, GPS, reference labels and facial features. `--receipt` adds a linkable opaque job identifier, integrity value and review bit for private use. Omit receipts for sharing. Use `--no-provenance` for no disclosure metadata. It cannot be combined with resume or receipt. Sharing services may strip metadata. Repeat important disclosures in the album description and check filenames and identifying details.
 
 The review report lists screening signals, actionable reasons, advisories, elapsed seconds, available process peak memory and system swap change. Process peak is cumulative and swap is system-wide. Token usage belongs to the host. Stage data includes attempted treatments, measured inputs and outputs, rejected candidates and selected models where applicable. Compare metrics with the visual result. Sharpness, clipping and color change cannot certify improvement. Keep the JSON private and in memory. Use `--strict-review` to escalate advisories. A single moderate cast, noise or softness warning or a weak uncorroborated region away from faces and writing can remain advisory. Serious repairs, face concerns, uncertain color treatment and material disagreement still request review. Expert requires review of every photo.
 

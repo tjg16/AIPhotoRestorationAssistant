@@ -18,9 +18,10 @@ class Processing(unittest.TestCase):
 
     def test_picker(self):
         for answer, choice in [
-            ("", "intelligent"),
-            ("2", "automatic"),
-            ("3", "expert"),
+            ("", "hybrid"),
+            ("1", "cloud"),
+            ("2", "hybrid"),
+            ("3", "local"),
         ]:
             args = parser.parse_args([str(self.src)])
             with (
@@ -32,8 +33,8 @@ class Processing(unittest.TestCase):
                 self.assertIn(
                     "requires individual visual review of every photo", out.getvalue()
                 )
-                self.assertEqual(args.processing, choice)
-                self.assertEqual(args.hold_for_review, choice == "intelligent")
+                self.assertEqual(args.route, choice)
+                self.assertTrue(args.hold_for_review)
                 cli.choose_processing(args, ["--processing", choice])
                 self.assertEqual(out.getvalue().count("Which processing"), 1)
 

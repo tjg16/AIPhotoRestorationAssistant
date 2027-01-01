@@ -2,6 +2,10 @@
 
 [Manual index](../README.md#manuals) · [Exact repair commands](reference.md#thorough-restoration)
 
+## Family portraits in 2.0.0
+
+Start with [Hybrid Intelligent](HYBRID.md). Count every person, including faint faces, before inspecting the result. Compare the seated and standing subjects individually, especially hair, eyes, mouth, facial hair, clothing and hands. When detection misses a person use a manual lock and compare again. Keep ambiguity visible. Never substitute FLUX output as an automatic repair. Use local processing if no acceptable reference exists.
+
 Start with the least damaged scan. Inspect it at native size for writing, grain, skin texture and defects that also occur in adjacent prints. Preserve borders and dates unless a specific edit was approved. An alternative scan can provide better evidence than a generated patch.
 
 | Defect | First treatment | Reject or revise when |

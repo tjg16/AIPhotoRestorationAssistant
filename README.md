@@ -1,9 +1,9 @@
 # AI Photo Restoration Assistant
 
-**Restore family photographs locally. Keep the original and get one high-quality JPG per finished photo.**
+**Restore family photographs with Hybrid Intelligent, cloud AI or local processing. Keep the original and get one high-quality JPG per finished photo.**
 
 [![Portable tests](https://github.com/tjg16/AIPhotoRestorationAssistant/actions/workflows/test.yml/badge.svg)](https://github.com/tjg16/AIPhotoRestorationAssistant/actions/workflows/test.yml)
-[Release v1.10.0](https://github.com/tjg16/AIPhotoRestorationAssistant/releases/tag/v1.10.0) · [Changelog](CHANGELOG.md) · [Technical reference](docs/reference.md) · [Agent skill](photorestoration/ai-photo-restoration-assistant/SKILL.md) · [MIT license](LICENSE)
+[Release v2.0.0](https://github.com/tjg16/AIPhotoRestorationAssistant/releases/tag/v2.0.0) · [Changelog](CHANGELOG.md) · [Technical reference](docs/reference.md) · [Agent skill](photorestoration/ai-photo-restoration-assistant/SKILL.md) · [MIT license](LICENSE)
 
 Use the assistant to repair a damaged print, prepare a family album for sharing, or create a viewing copy for a genealogy project. It compares treatments in memory, checks faces and fine detail, and can hold difficult photos for review. Colorization is optional. You can use a terminal, Python, or an AI agent.
 
@@ -12,6 +12,18 @@ Use the assistant to repair a damaged print, prepare a family album for sharing,
 | [![Dorothea Lange’s monochrome photograph of a mother and her children](docs/examples/migrant-mother.jpg)](docs/examples/migrant-mother.jpg) | [![Restoration with estimated blue clothing, warm skin tones and the original frame](docs/examples/migrant-mother-restored.jpg)](docs/examples/migrant-mother-restored.jpg) |
 
 *Dorothea Lange, Migrant Mother, Nipomo, California, 1936.* [Library of Congress, FSA 8b29516](https://www.loc.gov/pictures/collection/fsa/requests.html) · [Public-domain record](https://commons.wikimedia.org/wiki/File:Lange-MigrantMother02.jpg). The right image was produced locally with v1.9.0, Thorough processing and Rich color. The clothing colors are estimates. Open either image to check faces, hands and the negative border.
+
+## Processing options in 2.0.0
+
+| First choice | How it works | Review |
+|---|---|---|
+| 1. Fully Cloud AI Processing | An authorized image editor restores the whole frame. Local checks and JPEG export follow. | Every photo |
+| **2. Hybrid Intelligent (recommended default)** | Screen locally, use cloud help selectively and preserve original facial detail at scan resolution. | Every cloud-assisted photo and local holds |
+| 3. Local Processing Only | Installed models handle restoration without an external image service. | Flagged results locally |
+
+Start with `photo-restore process scan.jpg -o finished/scan.jpg`. The menu defaults to Hybrid. A cloud route needs an authorized host editor, an existing matching edit or a trusted provider you configure. Choosing a route never uploads an image by itself. FLUX is excluded from automatic restoration. Generative edits can change faces and clothing. Inspect every subject before accepting the result.
+
+[Processing guide and examples](docs/HYBRID.md) · [Cloud privacy](docs/PRIVACY.md) · [Test protocol](docs/BENCHMARKS.md)
 
 ## Contents
 
@@ -23,7 +35,7 @@ Use the assistant to repair a damaged print, prepare a family album for sharing,
 
 Replace the paths in this request with your own. Start with one photograph.
 
-> Restore “Family scans/portrait.tif” using Local Intelligent and Thorough processing. Preserve expressions, handwritten dates and the original tones. Save one JPG in “Finished”. Ask before downloading models or sharing any preview.
+> Restore “Family scans/portrait.tif” using Hybrid Intelligent. Preserve expressions, handwritten dates and the original tones. Save one JPG in “Finished”. Ask before any upload, preview sharing or model download.
 
 For estimated color, say “Preserve expressions and handwritten dates. Use Vivid colorization.” Include known details such as a tan uniform. If you leave color undecided, the skill asks once for the job and asks for a strength only when you choose Yes.
 
@@ -40,7 +52,7 @@ python -m pip install ".[mcp]"
 photo-restore doctor
 ```
 
-Review the [model terms](#model-comparison) before downloading. The first command below installs the standard models. Replace `scan.tif` with your file path. Quote paths containing spaces.
+Review the [model terms](#model-comparison) before downloading. The following example explicitly uses local processing. The first command below installs the standard models. Replace `scan.tif` with your file path. Quote paths containing spaces.
 
 ```sh
 photo-restore models
@@ -60,9 +72,11 @@ Batch reads only the selected folder. It skips subfolders, symbolic links and fi
 
 ## Review choices
 
+These are optional local engine controls for existing integrations. The first menu selects where restoration happens.
+
 | Processing option | Who reviews the result | Best fit |
 |---|---|---|
-| **Local Intelligent** · recommended | A person or authorized agent reviews flagged photos. Use `--compact` or `--hold-for-review` for a pre-save hold. | Family collections with mixed damage |
+| **Local Intelligent** | A person or authorized agent reviews flagged photos. Use `--compact` or `--hold-for-review` for a pre-save hold. | Family collections with mixed damage |
 | Local Automatic | Software checks only. Warnings can remain in the finished result. | Unattended work where you will inspect outputs yourself |
 | Expert Restoration | **Every photograph requires individual visual review.** Thorough processing is enabled. | Irreplaceable portraits, handwriting or complex damage |
 
@@ -220,7 +234,7 @@ The new release reuses CPU verification sessions, caches compiled Core ML models
 
 ## FAQ
 
-**Do my photos leave my computer?** The engine runs locally. Model downloads and update checks use the network. Cloud-synced folders can transfer files through your storage provider. A connected AI host may send prompts or authorized previews to its provider. For local-only inspection, use the desktop window.
+**Do my photos leave my computer?** Local Processing Only stays local. Authorized cloud editing sends pixels to a provider. Model downloads and update checks use the network. Cloud-synced folders can transfer files through your storage provider. A connected AI host may send prompts or authorized previews to its provider. For local-only inspection, use the desktop window.
 
 **Do I need an AI subscription or paid tokens?** The local engine requires neither. A separate chat or agent service can charge for conversation, visual review and tool orchestration. Local processing still uses your computer's time, storage and power.
 

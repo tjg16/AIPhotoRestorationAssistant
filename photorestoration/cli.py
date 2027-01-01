@@ -26,11 +26,32 @@ def ask(question, legacy):
 
 PROCESSING_QUESTION = (
     "Which processing option would you like?\n"
-    "1. Local Intelligent (recommended default) - review only flagged photos.\n"
-    "2. Local Automatic - local processing without visual review.\n"
-    "3. Expert Restoration - requires individual visual review of every photo.\n"
-    "Choose 1, 2 or 3 [Enter for Local Intelligent] "
+    "1. Fully Cloud AI Processing (requires individual visual review of every photo)\n"
+    "2. Hybrid Intelligent (recommended default, selective cloud assistance)\n"
+    "3. Local Processing Only (no external image processing)\n"
+    "Choose 1, 2 or 3 [Enter for Hybrid Intelligent] "
 )
+
+
+def pick_route(legacy):
+    answer = ask(PROCESSING_QUESTION, legacy)
+    if not answer:
+        parser.error("Missing processing choice")
+    choice = answer.strip().casefold() or "2"
+    for n, (route, title) in enumerate(
+        zip(
+            ("cloud", "hybrid", "local"),
+            (
+                "fully cloud ai processing",
+                "hybrid intelligent",
+                "local processing only",
+            ),
+        ),
+        1,
+    ):
+        if choice in (str(n), route, title):
+            return route
+    parser.error("Choose 1, 2 or 3")
 
 
 def choose_processing(opts, argv, legacy=False):
@@ -40,21 +61,43 @@ def choose_processing(opts, argv, legacy=False):
         return
     if not sys.stdin or not sys.stdin.isatty():
         return
-    answer = ask(PROCESSING_QUESTION, legacy)
-    if not answer:
-        parser.error("Missing processing choice. No photo written.")
-    choice = answer.strip().casefold()
-    for index, name in enumerate(("intelligent", "automatic", "expert"), 1):
-        if choice in (
-            str(index),
-            name,
-            "local " + name if index < 3 else "expert restoration",
-        ) or (index == 1 and not choice):
-            opts.processing = name
-            if name == "intelligent":
-                opts.hold_for_review = True
-            return
-    parser.error("Choose 1, 2 or 3. No photo written.")
+    opts.route = pick_route(legacy)
+    opts.processing = "intelligent"
+    opts.hold_for_review = True
+
+
+def route_request(opts, argv, source, output):
+    route = getattr(opts, "route", "local")
+    if route == "local":
+        return None
+    from . import workflow
+
+    args = [str(source), "--route", route]
+    if output:
+        args += ["-o", str(output)]
+    else:
+        args += ["-o", str(source.with_name(source.stem + "-restored.jpg"))]
+    if opts.colorize is not None:
+        args.append("--colorize" if opts.colorize else "--no-colorize")
+    if opts.color_strength:
+        args += ["--color-strength", str(opts.color_strength)]
+    if opts.preview:
+        args.append("--preview")
+    allowed = {
+        "--output",
+        "-o",
+        "--colorize",
+        "--no-colorize",
+        "--color-strength",
+        "--preview",
+        "--compact",
+        "--thorough",
+    }
+    if any(x.startswith("-") and x.split("=")[0] not in allowed for x in argv):
+        parser.error(
+            "Use process with a reference or --processing intelligent for local-only options"
+        )
+    return workflow.main(args)
 
 
 def choose_color(opts, legacy=False):
@@ -119,6 +162,10 @@ def group(command, args):
     if opts.remove_mark:
         p.error("Use --remove-mark on individual photographs only")
     choose_processing(opts, rest)
+    if getattr(opts, "route", "local") != "local":
+        if command == "split":
+            p.error("Split locally first with --processing intelligent")
+        return route_request(opts, rest, a.source, a.directory)
     choose_color(opts)
     if command == "batch":
         if a.source.resolve() == a.directory.resolve():
@@ -260,11 +307,15 @@ def dispatch():
     argv = sys.argv[1:]
     if not argv or argv[0] in ("-h", "--help"):
         print(
-            "photo-restore {tune,reviewer,pilot,inventory,verify,restore,batch,split,genealogy,preflight,models,doctor,updates,benchmark,install-skill} ..."
+            "photo-restore {process,tune,reviewer,pilot,inventory,verify,restore,batch,split,genealogy,preflight,models,doctor,updates,benchmark,install-skill} ..."
         )
         print("Run photo-restore restore --help for image options.")
         return
     cmd = argv.pop(0)
+    if cmd == "process":
+        from . import workflow
+
+        return workflow.main(argv)
     if cmd == "tune":
         from . import workers
 
@@ -398,6 +449,10 @@ def dispatch():
 
         opts = parser.parse_args([str(a.source), *extra])
         choose_processing(opts, extra, legacy=True)
+        if getattr(opts, "route", "local") != "local":
+            p.error(
+                "Genealogy requires local processing. Use --processing intelligent or process a separate authorized copy."
+            )
         if opts.processing != "intelligent":
             extra.extend(["--processing", opts.processing])
         if opts.hold_for_review:
@@ -413,6 +468,8 @@ def dispatch():
         parser.error("Unknown command " + cmd)
     options = parser.parse_args(argv)
     choose_processing(options, argv)
+    if getattr(options, "route", "local") != "local":
+        return route_request(options, argv, options.source, options.output)
     choose_color(options)
     dest = run(options)
     if dest:
