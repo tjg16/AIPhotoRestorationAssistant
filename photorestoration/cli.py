@@ -1,6 +1,6 @@
 import argparse, sys, os, shutil
 from pathlib import Path
-from . import __version__, setup, models
+from . import __version__, setup, models, ReviewRequired
 from .engine import parser, run
 from . import film
 from PIL import Image, ImageOps
@@ -21,6 +21,39 @@ def ask(question, legacy):
     else:
         print(question, file=sys.stderr, end="", flush=True)
     return sys.stdin.readline()
+
+
+PROCESSING_QUESTION = (
+    "Which processing option would you like?\n"
+    "1. Local Intelligent (recommended default) - review only flagged photos.\n"
+    "2. Local Automatic - local processing without visual review.\n"
+    "3. Expert Restoration - requires individual visual review of every photo.\n"
+    "Choose 1, 2 or 3 [Enter for Local Intelligent] "
+)
+
+
+def choose_processing(opts, argv, legacy=False):
+    if opts.inspect or opts.analyze or opts.mode == "archival" or opts.visual_reviewed:
+        return
+    if any(v == "--processing" or v.startswith("--processing=") for v in argv):
+        return
+    if not sys.stdin or not sys.stdin.isatty():
+        return
+    answer = ask(PROCESSING_QUESTION, legacy)
+    if not answer:
+        parser.error("Missing processing choice. No photo written.")
+    choice = answer.strip().casefold()
+    for index, name in enumerate(("intelligent", "automatic", "expert"), 1):
+        if choice in (
+            str(index),
+            name,
+            "local " + name if index < 3 else "expert restoration",
+        ) or (index == 1 and not choice):
+            opts.processing = name
+            if name == "intelligent":
+                opts.hold_for_review = True
+            return
+    parser.error("Choose 1, 2 or 3. No photo written.")
 
 
 def choose_color(opts, legacy=False):
@@ -66,6 +99,8 @@ def group(command, args):
     p.add_argument("directory", type=Path)
     a, rest = p.parse_known_args(args)
     opts = parser.parse_args(["placeholder", *rest])
+    if opts.visual_reviewed or opts.region is not None:
+        p.error("Review each held image with restore and its own destination")
     if opts.output or opts.preview or opts.inspect:
         p.error("Use --analyze or specify output directory only")
     if opts.hint or opts.tint or (command == "split" and opts.palette):
@@ -74,6 +109,7 @@ def group(command, args):
         p.error("Trace damage per photo")
     if opts.remove_mark:
         p.error("Use --remove-mark on individual photographs only")
+    choose_processing(opts, rest)
     choose_color(opts)
     if command == "batch":
         if a.source.resolve() == a.directory.resolve():
@@ -103,6 +139,7 @@ def group(command, args):
         if any(os.path.lexists(o) for _, _, o in jobs):
             p.error("Existing destination. Choose another directory.")
         a.directory.mkdir(exist_ok=True, parents=True)
+    held = 0
     failures = 0
     colors = []
     for f, box, dest in jobs:
@@ -123,6 +160,9 @@ def group(command, args):
                             (dest.name, float(np.median(length(field[:, :, 1:])[mid])))
                         )
 
+        except ReviewRequired as exc:
+            print(exc, file=sys.stderr)
+            held += 1
         except (Exception, SystemExit) as exc:
             failures += 1
             print(f, "failed", exc, file=sys.stderr)
@@ -138,10 +178,18 @@ def group(command, args):
                     round(float(median), 1),
                     file=sys.stderr,
                 )
-    return int(bool(failures))
+    return 1 if failures else (3 if held else 0)
 
 
 def main():
+    try:
+        return dispatch()
+    except ReviewRequired as exc:
+        print(exc, file=sys.stderr)
+        return 3
+
+
+def dispatch():
     argv = sys.argv[1:]
     if not argv or argv[0] in ("-h", "--help"):
         print(
@@ -235,6 +283,11 @@ def main():
         from .genealogy import derivative
 
         opts = parser.parse_args([str(a.source), *extra])
+        choose_processing(opts, extra, legacy=True)
+        if opts.processing != "intelligent":
+            extra.extend(["--processing", opts.processing])
+        if opts.hold_for_review:
+            extra.append("--hold-for-review")
         choose_color(opts, legacy=True)
         if opts.colorize is not None:
             extra.append("--colorize" if opts.colorize else "--no-colorize")
@@ -245,6 +298,7 @@ def main():
     if cmd != "restore":
         parser.error("Unknown command " + cmd)
     options = parser.parse_args(argv)
+    choose_processing(options, argv)
     choose_color(options)
     dest = run(options)
     if dest:

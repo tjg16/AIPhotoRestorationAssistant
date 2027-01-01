@@ -51,5 +51,6 @@ def derivative(project, source, reviewed=False, extra=()):
             colorized=bool(args.colorize),
             reconstruction=args.mode == "reconstructed",
             review_required=True,
+            processing_review=args.review_report,
         )
     )

@@ -1,6 +1,6 @@
 # AI Photo Restoration Assistant
 
-**v1.4.0** · [Releases](https://github.com/tjg16/AIPhotoRestorationAssistant/releases) · [Changelog](CHANGELOG.md) · [Agent instructions](photorestoration/ai-photo-restoration-assistant/SKILL.md) · [MIT](LICENSE)
+**v1.5.0** · [Releases](https://github.com/tjg16/AIPhotoRestorationAssistant/releases) · [Changelog](CHANGELOG.md) · [Agent instructions](photorestoration/ai-photo-restoration-assistant/SKILL.md) · [MIT](LICENSE)
 
 Restore historic family photographs on your own computer. Run it from a terminal, a Python application, an Agent Skills client or a local MCP client. Original files stay untouched. Each successful restoration saves **one quality-100, 4:4:4 sRGB JPEG**. Alternatives are compared in memory. No contact sheets, masks, reports or separate before-and-after files are saved.
 
@@ -15,7 +15,7 @@ Use a 64-bit Python 3.11 or newer with compatible wheels. Python 3.11 or 3.13 is
 ```sh
 git clone https://github.com/tjg16/AIPhotoRestorationAssistant.git
 cd AIPhotoRestorationAssistant
-git switch --detach v1.4.0
+git switch --detach v1.5.0
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install ".[mcp]"
@@ -29,7 +29,7 @@ photo-restore restore "/path/to/scan.tif"
 ```powershell
 git clone https://github.com/tjg16/AIPhotoRestorationAssistant.git
 Set-Location AIPhotoRestorationAssistant
-git switch --detach v1.4.0
+git switch --detach v1.5.0
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install ".[mcp]"
 .\.venv\Scripts\photo-restore.exe doctor
@@ -37,7 +37,31 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\photo-restore.exe restore "C:\Photos\scan.tif"
 ```
 
-You can also install a downloaded release wheel with `python -m pip install "ai_photo_restoration_assistant-1.4.0-py3-none-any.whl[mcp]"` in a virtual environment. Omit `[mcp]` for a smaller command-line installation. Run `photo-restore models` after reviewing the terms below. `python -m photorestoration` works in place of `photo-restore`. Optional [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) must be available on PATH with English data. On macOS use `brew install tesseract`. On Debian or Ubuntu use `sudo apt install tesseract-ocr`.
+You can also install a downloaded release wheel with `python -m pip install "ai_photo_restoration_assistant-1.5.0-py3-none-any.whl[mcp]"` in a virtual environment. Omit `[mcp]` for a smaller command-line installation. Run `photo-restore models` after reviewing the terms below. `python -m photorestoration` works in place of `photo-restore`. Optional [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) must be available on PATH with English data. On macOS use `brew install tesseract`. On Debian or Ubuntu use `sudo apt install tesseract-ocr`.
+
+## Processing options
+
+The skill and interactive terminal ask once per job. Press Enter for **Local Intelligent**. Agents can pass the choice explicitly. The processing option determines visual review, while `--mode` chooses the restoration treatment and `--thorough` adds local analysis.
+
+| Option | CLI value | Visual review |
+|---|---|---|
+| **Local Intelligent (recommended default)** | `intelligent` | Only flagged photographs need review. Routine results finish locally. |
+| Local Automatic | `automatic` | No agent visual review. Local safety checks and warnings still apply. |
+| Expert Restoration | `expert` | **Requires individual visual review of every photo** and enables thorough processing. Allow extra time and AI tokens when using an agent. |
+
+```sh
+photo-restore batch scans finished --processing intelligent --hold-for-review --brief --thorough --colorize --color-strength 2
+photo-restore restore scan.tif --processing automatic --no-colorize
+photo-restore restore portrait.tif --processing expert --no-colorize --preview
+```
+
+All three run the restoration models locally. The engine never calls a cloud reviewer. Your agent or a person performs visual review. A host can transmit previews to its provider only under your chosen workflow. Get permission before sharing. Explicit preview commands emit base64 JPEG on stdout. Capture in memory and avoid logging. Each completed photo produces one high-quality JPEG. No sidecars or saved previews.
+
+**How review works.** Intelligent checks include low contrast, soft detail, strong noise, uncertain small faces, complex damage, folds, reconstruction, mark removal and final JPEG color warnings. A color request alone does not trigger review. Failed integrity or face checks still block saving in every mode. Detection is approximate.
+
+The skill, interactive Intelligent selection and MCP use a pre-save hold. For compatibility, unattended CLI and Python calls default to Intelligent with advisory flags unless you pass `--hold-for-review` or `hold_for_review=True`. Expert always holds unreviewed outputs. Use `--brief` to omit routine diagnostics. JSON decisions on stderr include reasons and the pending filename. A held result has no saved JPEG. CLI status 3 means review pending. Other failures take priority in a mixed batch. Completed results stay in place.
+
+Compare the original and an in-memory preview of each held photo, adjust treatment, then repeat **only that individual command** with `--visual-reviewed` after actual inspection. For a batch use `restore` with the pending `-o` path. For split prints include the reported `--region LEFT TOP RIGHT BOTTOM`. Never confirm an entire batch at once. Genealogy keeps its separate `--reviewed` privacy and rights check. Python raises `photorestoration.ReviewRequired` with a `.report` dictionary for a hold. MCP returns `saved=false` with `review`. Both accept `processing` and `visual_reviewed`. Visual confirmation is an attestation by the caller. It cannot be verified by software.
 
 ## Color choice and thorough restoration
 
@@ -53,7 +77,7 @@ For a scripted run supply `--colorize --color-strength 2` for Vivid or `--no-col
 
 ### Guided review
 
-The installed agent skill checks the local environment and asks before downloading missing software. It groups relevant questions about soft faces, later marks and real colors, using details from the selected photos when you authorize visual review. Keep faces authentic by default. Identify additions such as arrows separately from dates or signatures. Describe known colors in your own words or let the assistant estimate them. Share previews in chat only if you are comfortable sending them to your AI provider. The standalone CLI handles the Yes/No and level questions. Other agents should follow the [skill interview](photorestoration/ai-photo-restoration-assistant/SKILL.md) and pass each decision explicitly.
+The installed agent skill checks the local environment and asks before downloading missing software. It groups relevant questions about soft faces, later marks and real colors, using details from the selected photos when you authorize visual review. Keep faces authentic by default. Identify additions such as arrows separately from dates or signatures. Describe known colors in your own words or let the assistant estimate them. Share previews in chat only if you are comfortable sending them to your AI provider. The interactive CLI handles processing, Yes/No and level questions. Other agents should follow the [skill interview](photorestoration/ai-photo-restoration-assistant/SKILL.md) and pass each decision explicitly.
 
 ```sh
 photo-restore preflight
@@ -88,7 +112,7 @@ The models predict chroma using a 512-pixel square input. The engine combines it
 
 Use **--thorough** for older scans. The detector checks the original, half and third resolution. Extra candidates include local contrast and NAFNet on eligible images unless deblurring is disabled. This takes longer. Safety checks may still choose a lighter treatment. No automatic face synthesis, enlargement or large tear reconstruction is implied.
 
-## Thorough restoration in 1.4
+## Thorough restoration
 
 ```sh
 photo-restore preflight scratch lama ddcolor artistic color deoldify

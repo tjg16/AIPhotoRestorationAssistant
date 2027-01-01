@@ -1,6 +1,8 @@
 """Public interface. Model setup and update checks are explicit operations."""
 
-__version__ = "1.4.0"
+from .review import ReviewRequired as ReviewRequired
+
+__version__ = "1.5.0"
 
 
 def restore(source, output=None, **options):

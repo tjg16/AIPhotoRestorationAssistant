@@ -35,7 +35,7 @@ def flatten(rgb, strokes):
     return repaired
 
 
-def scratch_mask(rgb, rows, protected):
+def scratch_mask(rgb, rows, protected, reasons=None):
     """Only promote high confidence linear defects away from faces and writing."""
     y = assess.gray(assess.small(rgb, 1024))
     h, w = y.shape
@@ -96,6 +96,8 @@ def scratch_mask(rgb, rows, protected):
         if max(u, v) >= 8 and size <= max(u, v) * 5 and min(u, v) < max(u, v) * 0.55:
             mask[sl][selection] = 255
     if review:
+        if reasons is not None:
+            reasons.append("possible complex damage")
         assess.log("Review possible damage boxes x y width height", review[:20])
     # Require visible ridge evidence. Follow connected extreme pixels
     # to bridge small gaps left by either orientation of the detector.
@@ -138,6 +140,8 @@ def scratch_mask(rgb, rows, protected):
             ):
                 mask[pts] = 255
     if mask.mean() > 255 * 0.008:
+        if reasons is not None:
+            reasons.append("extensive predicted damage")
         assess.log("Extensive predicted damage, manual selection required")
         mask.fill(0)
     mask = cv.resize(mask, rgb.shape[1::-1], interpolation=cv.INTER_NEAREST)
@@ -150,6 +154,8 @@ def scratch_mask(rgb, rows, protected):
             0,
             -1,
         )
+    if reasons is not None and mask.mean() > 0.35:
+        reasons.append("extensive scratch repair")
     assess.log("Learned scratch pixels", cv.countNonZero(mask))
     return mask
 

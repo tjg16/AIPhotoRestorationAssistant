@@ -5,7 +5,7 @@ from PIL import Image, ImageOps, ImageCms
 import pillow_heif
 import cv2 as cv
 import numpy as np
-from . import models, assess, enhance, film, finish, scene, retouch
+from . import models, assess, enhance, film, finish, scene, retouch, review
 
 p = argparse.ArgumentParser(description="One local JPEG per photo. No overwrite.")
 p.add_argument("source", type=Path)
@@ -131,10 +131,64 @@ p.add_argument(
     help="Trace a paper bend with surviving detail",
 )
 p.add_argument("--scratch-detector", choices=("auto", "on", "off"), default="auto")
+p.add_argument(
+    "--processing",
+    choices=("automatic", "intelligent", "expert"),
+    default="intelligent",
+    help="Local Automatic, Local Intelligent (recommended default), or Expert Restoration (requires individual visual review of every photo)",
+)
+p.add_argument(
+    "--hold-for-review",
+    action="store_true",
+    help="Withhold flagged intelligent results for individual review",
+)
+p.add_argument(
+    "--visual-reviewed",
+    action="store_true",
+    help="Confirm individual visual review of this photo before saving",
+)
+p.add_argument(
+    "--brief",
+    action="store_true",
+    help="Limit successful restoration diagnostics to review decisions",
+)
+p.add_argument(
+    "--region",
+    nargs=4,
+    type=int,
+    metavar=("LEFT", "TOP", "RIGHT", "BOTTOM"),
+    help="Resume one split print using its reported rectangle",
+)
 parser = p
 
 
 def run(a, region=None):
+    import contextlib, sys
+
+    review.start(a)
+    if a.region is not None:
+        if region is not None or a.output is None and not (a.preview or a.analyze):
+            raise ValueError("Use --region with an individual output path")
+        region = a.region
+    if not a.brief or a.analyze or a.inspect:
+        return render(a, region)
+    original_stderr = sys.stderr
+    with contextlib.redirect_stderr(io.StringIO()) as diagnostics:
+        try:
+            result = render(a, region)
+        except review.ReviewRequired:
+            raise
+        except BaseException:
+            print(diagnostics.getvalue(), file=original_stderr, end="")
+            raise
+    if a.review_report and (a.reasons or a.visual_reviewed or a.processing == "expert"):
+        import json
+
+        print(json.dumps(a.review_report), file=sys.stderr)
+    return result
+
+
+def render(a, region=None):
     if a.faces and not os.environ.get("PHOTO_NONCOMMERCIAL") == "1":
         raise ValueError(
             "CodeFormer requires PHOTO_NONCOMMERCIAL=1 after reviewing S-Lab terms"
@@ -191,6 +245,9 @@ def run(a, region=None):
             p.error("Select one frame first")
         im = ImageOps.exif_transpose(raw)
         if region:
+            l, t, r, b = region
+            if not (0 <= l < r <= im.width and 0 <= t < b <= im.height):
+                raise ValueError("Invalid split rectangle")
             im = im.crop(region)
         if a.inspect:
             print(im.size, im.mode, "ICC", bool(im.info.get("icc_profile")))
@@ -322,11 +379,12 @@ def run(a, region=None):
                 and models.filename("scratch").is_file()
             )
         ):
-            extra = retouch.scratch_mask(rgb, guard.all_rows, protected)
+            extra = retouch.scratch_mask(rgb, guard.all_rows, protected, a.reasons)
             if extra.any() and not a.analyze:
                 rgb = retouch.mend(rgb, extra)
         rgb = enhance.restore(rgb, a, guard)
         if a.analyze:
+            review.finish(a, region)
             return
     if a.colorize and not a.raw_color and (a.thorough or a.source_kind != "auto"):
         rgb = scene.restore(rgb, guard.all_rows, kind, a.color_model, a.color_strength)
@@ -400,7 +458,7 @@ def run(a, region=None):
     buf.seek(0)
     with Image.open(buf) as check:
         check.load()
-        if a.colorize and a.thorough:
+        if a.colorize:
             decoded = np.asarray(check)
             if a.print_size:
                 fw, fh = ImageOps.contain(
@@ -408,13 +466,14 @@ def run(a, region=None):
                 ).size
                 left, top = (check.width - fw) // 2, (check.height - fh) // 2
                 decoded = decoded[top : top + fh, left : left + fw]
-            scene.audit(
+            flags = scene.audit(
                 decoded,
                 [
                     np.asarray(row[:4]) * decoded.shape[1] / source.shape[1]
                     for row in guard.all_rows
                 ],
             )
+            a.reasons.extend("color " + flag for flag in flags)
         if guard and guard.rows and not a.preview:
             checked = np.array(check)
             if a.print_size:
@@ -427,6 +486,7 @@ def run(a, region=None):
                 p.error("Final JPEG face check failed. Retry with gentler settings.")
         if check.size != out.size or check.format != "JPEG":
             raise ValueError("JPEG verification failed")
+    review.finish(a, region)
     if a.preview:
         print(base64.b64encode(buf.getvalue()).decode())
     else:

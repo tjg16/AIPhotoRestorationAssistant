@@ -6,6 +6,7 @@ from typing import Literal
 from mcp.server.fastmcp import FastMCP
 from .cli import EXT, LEVELS, LEVEL_QUESTION
 from .engine import parser, run
+from . import ReviewRequired
 
 
 def create(root):
@@ -45,13 +46,15 @@ def create(root):
         source_kind: Literal[
             "auto", "mono", "sepia", "color", "hand", "faded"
         ] = "auto",
+        processing: Literal["automatic", "intelligent", "expert"] = "intelligent",
+        visual_reviewed: bool = False,
         thorough: bool = False,
         orient: bool = False,
         glare: bool = False,
         stains: bool = False,
         film: Literal["negative", "positive", "slide"] = "positive",
     ) -> dict:
-        """Ask once per job whether to colorize (Yes/No), then ask for strength on Yes (Vivid 2.0 recommended). Pass the answers for each photo. Keep faces authentic. Confirm later marks before remove_mark (x1,y1,x2,y2,width). Ask for known colors before tint (left,top,right,bottom,R,G,B). Never overwrite."""
+        """Offer Local Intelligent (recommended, flagged photos only), Local Automatic (no visual review), or Expert Restoration (requires individual visual review of every photo). Only confirm visual_reviewed after actual review. Ask once per job whether to colorize (Yes/No), then ask for strength on Yes (Vivid 2.0 recommended). Pass the answers for each photo. Keep faces authentic. Confirm later marks before remove_mark (x1,y1,x2,y2,width). Ask for known colors before tint (left,top,right,bottom,R,G,B). Never overwrite."""
         if colorize is None and mode != "archival":
             return {
                 "question": "Would you like the pictures colorized? (Yes/No)",
@@ -81,15 +84,24 @@ def create(root):
             args.stroke, args.remove_mark, args.tint = stroke, remove_mark, tint
             args.fold = fold
             args.source_kind, args.hint = source_kind, hint
+            args.processing = processing
+            args.visual_reviewed = visual_reviewed
+            args.hold_for_review = True
+            args.brief = True
             args.thorough = thorough
             if mode == "archival" and (colorize or glare or stains):
                 raise ValueError("Use faithful for repairs")
             try:
                 dest = run(args)
+            except ReviewRequired as exc:
+                return dict(saved=False, review=exc.report)
             except SystemExit as exc:
                 raise ValueError(output.getvalue().splitlines()[-1]) from exc
             return dict(
-                file=dest.relative_to(root).as_posix(), assessment=output.getvalue()
+                file=dest.relative_to(root).as_posix(),
+                saved=True,
+                review=args.review_report,
+                assessment=output.getvalue(),
             )
 
     return service

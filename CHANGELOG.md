@@ -2,6 +2,12 @@
 
 Version numbers follow [Semantic Versioning](https://semver.org/). Dates are YYYY-MM-DD.
 
+## [1.5.0](https://github.com/tjg16/AIPhotoRestorationAssistant/releases/tag/v1.5.0) (2027-01-01)
+
+- Add Local Automatic, Local Intelligent (recommended default) and Expert Restoration. The picker states that Expert requires individual visual review of every photo.
+- Route specific damage and quality concerns to review. Add brief diagnostics, pre-save holds and individual resumption for batch and split results.
+- Expose the choices to the skill, CLI, Python, MCP and genealogy bridge. Keep all image processing local and deliver one JPEG per completed photo.
+
 ## [1.4.0](https://github.com/tjg16/AIPhotoRestorationAssistant/releases/tag/v1.4.0) (2027-01-01)
 
 - Thorough mode compares available colorizers in memory, refines subject regions and overlapping detail crops, and checks final color. Apple Vision is optional.

@@ -192,6 +192,9 @@ def restore(a, opt, guard):
     if opt.thorough and not opt.no_auto_repair:
         mask = multiscale_damage(a, guard.all_rows, mask)
     log("Automatic damage pixels", cv.countNonZero(mask))
+    from .review import signals
+
+    signals(opt, guard, noise, contrast, sharp, mask)
     if opt.analyze:
         log("Detected faces", len(guard.rows))
         return a
@@ -240,19 +243,5 @@ def restore(a, opt, guard):
         face, count = models.faces(base, opt.faces, guard.rows, opt.face_index, guard)
         ranking.offer("face blend", face, 1)
         ranking.offer("half face blend", cv.addWeighted(face, 0.5, base, 0.5, 0), 0.6)
-    opt.review = bool(
-        opt.faces
-        or opt.colorize
-        or opt.mode == "reconstructed"
-        or len(guard.rows) != len(guard.all_rows)
-        or noise > 10
-        or contrast < 60
-        or sharp < 15
-        or mask.mean() > 0.35
-    )
-    log(
-        "Selected",
-        ranking.label,
-        "manual review recommended" if opt.review else "routine review",
-    )
+    log("Selected", ranking.label)
     return ranking.winner

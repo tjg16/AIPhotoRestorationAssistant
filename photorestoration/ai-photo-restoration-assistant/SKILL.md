@@ -3,14 +3,30 @@ name: ai-photo-restoration-assistant
 description: Restore faded, scratched, torn, noisy or blurry photographs and family scans on the local computer with automatic damage analysis, reference-guided face checks and ranked local treatments. Use for faithful historical photo repair, portrait enhancement, photo colorization, enlargement and print preparation. Deliver one high-quality JPEG per source.
 license: MIT
 metadata:
-  version: "1.4.0"
+  version: "1.5.0"
 ---
 
 # AI Photo Restoration Assistant
 
 Use the installed local restoration pipeline for photos the user selects. Keep the source untouched. Save just **one high-quality .jpg per photo**. No extra backup copies, masks, alternate versions, saved previews or reports. Use a separate destination directory for batch work. Return the link and any important caveats in chat. A request for several treatments usually means combine them in that one image. Resolve mutually exclusive requests before saving.
 
-## Ask once at the start
+## Choose processing once per job
+
+Before a restoration, ask **Which processing option would you like?** Show all three choices with the following descriptions in the picker itself. Wait for the answer. Skip if already chosen or delegated. Use Local Intelligent when the user requests the default or leaves the choice to you. Keep it across all photos and retries.
+
+1. **Local Intelligent (Recommended)**. Process locally and visually review only photos flagged for difficult damage or quality concerns.
+2. **Local Automatic**. Process locally without agent visual review.
+3. **Expert Restoration**. Requires individual visual review of every photo. Allow extra time and higher AI token use.
+
+Processing governs visual review across all instructions below. Never upload images automatically. The host may send images to its provider. Get permission before bringing local images into chat. Mode choice alone does not authorize transmission. Prefer compact local diagnostics. Use `--brief` and summarize counts, held photos and failures. No external AI service is built into the engine.
+
+- **Local Automatic**. Pass `--processing automatic --brief`. Do not bring previews into chat. Use existing instructions and local tools for repairs. Report material warnings and failures without escalating to visual AI or asking optional cosmetic questions.
+- **Local Intelligent**. Pass `--processing intelligent --hold-for-review --brief` on the first render, including batch, split and genealogy. Routine photos finish locally. For held photos only, inspect the flagged issues and compare authorized source and candidate previews. Handle failed checks separately, retry safely and never bypass them. If visual review is declined, offer local-only completion and disclose its limits.
+- **Expert Restoration**. Use `--processing expert` and work individually from the start. Compare each authorized original and its in-memory `--preview`, including people, paper damage, text and color. Tailor repairs to that specific photo and recheck. Every photo needs its own visual review even when no defect was detected. If review is unavailable, leave it pending or let the user choose another mode.
+
+For each held photo the CLI emits JSON on stderr and exits 3 if no other failures occurred. Read all decisions even on partial failure. Use `restore` on that source with the same options, `-o` pointing to its pending destination and any reported split `--region L T R B`. For genealogy keep the managed destination and its distinct rights check. Use `--preview` without confirmation for review. Only after actual individual review, render once with `--visual-reviewed`. Never blanket-confirm a group. MCP returns saved=false and review. Resubmit the same photo with visual_reviewed=true only after review. Keep the one-JPEG rule. Do not claim review for an unattended render.
+
+## Ask about color once at the start
 
 For every new restoration job, before processing, ask **Would you like the pictures colorized? (Yes/No)** Offer Yes and No and wait for the answer. A single answer applies to every photo in the request, across retries, split prints, genealogy calls and separate commands. Never carry an answer to the next job. If the user already specified the treatment, honor it without repeating the question. Inspection, analysis and archival conversion alone need no prompt.
 
@@ -29,7 +45,7 @@ For Yes pass `--colorize --color-strength VALUE` on every CLI call. With MCP pas
 
 1. Check the installed command, version and environment first. Use `photo-restore preflight` for offline checksum verification and the model folder, missing URLs, download bytes and damaged weights. For a tailored check use `photo-restore preflight yunet sface naf dbcnn_model` plus only needed keys such as scratch, lama, ddcolor, artistic, color (Tiny), sr or face. Reuse verified models. Skip unnecessary downloads. If software is missing, check local virtual environments before proposing an install.
 2. Ask once before any required downloads unless already authorized. List missing components, hosts, approximate total size including separate package estimates, installation path, retention and local inference. Offer **Yes, download** or **No, use available tools** and explain limitations. Never repeat another computer's estimate. Use `photo-restore models KEY ...` only for approved missing weights. Flag damaged files separately before replacement. For a temporary setup use an isolated temporary environment and PHOTO_MODELS folder and remove those after the job. Keep existing installations intact.
-3. Inspect every authorized image for soft faces, overlaid writing, torn edges, dust, folds, fading and color clues. Only bring previews into chat with permission. If unavailable, ask for descriptions or coordinates and disclose the limits of automatic inspection. Never invent observations. Group the relevant unanswered questions below into one short exchange for this job. Refer to actual filenames and features when available. Wait for replies before committing changes. Reuse explicit instructions across the batch.
+3. Use local checks on every image and limit visual inspection to the processing choice above. Check for soft faces, overlaid writing, torn edges, dust, folds, fading and color clues. Only bring previews into chat with permission. If unavailable, ask for descriptions or coordinates and disclose the limits of automatic inspection. Never invent observations. Group the relevant unanswered questions below into one short exchange for this job. Refer to actual filenames and features when available. Wait for replies before committing changes. Reuse explicit instructions across the batch.
    - **How should I treat faces?** Recommend **Keep them authentic**. Preserve softness when detail is missing. Offer inferred reconstruction only with a clear explanation and permission. No `--faces` by default, even when using LaMa for paper damage.
    - **Should I remove these later marks?** Describe each clear added arrow, pen stroke or overlay. Offer **Remove these marks** (recommended for clear additions) or **Keep them**. Preserve uncertain marks, dates, captions, signatures and period lettering. Without approval leave additions intact.
    - For colorization, **Do you know any real colors I should match?** Offer **Use your judgment** or free text about hair, eyes, clothes, vehicles and other objects. Apply known colors consistently across related photos with targeted `--tint` regions. Avoid guessing identities. Honor requested intensity. Keep the chosen intensity when adding known colors.
@@ -49,7 +65,7 @@ The second command illustrates a final render. Choose actual coordinates from th
 
 Use `--thorough` for historic photos by default. Check the source classification in `--analyze`. If a stained monochrome or sepia image is mistaken for color, set `--source-kind mono` or `sepia`. For genuine faded color, hand-painted prints and surviving color select `faded`, `hand` or `color`. These retain the surviving hues. Honor No and omit color controls. Review uncertain cases with the user before replacing surviving color.
 
-For Yes, prefer `--color-model auto` in thorough mode. Compare the winning scene, local subject regions, boundaries and the final color review. Use an explicit model for a targeted retry. Check a representative portrait, group and outdoor scene before a large job. Inspect faces, shadows and neutral fabric closely. Verify color around hair, eyeglasses, hands, buttons, uniforms, cars and foliage. A flagged cast can be genuine scene lighting. Compare the same person or object across related prints only when the link is confirmed.
+For Yes, prefer `--color-model auto` in thorough mode. Compare the winning scene, local subject regions, boundaries and the final color review. Use an explicit model for a targeted retry. For Expert, check a representative portrait, group and outdoor scene before a large job. Inspect faces, shadows and neutral fabric closely. Verify color around hair, eyeglasses, hands, buttons, uniforms, cars and foliage. A flagged cast can be genuine scene lighting. Compare the same person or object across related prints only when the link is confirmed.
 
 Ask for known colors or an authorized reference. Map confirmed swatches to the same named palette key across related photos or use repeated `--hint X Y RADIUS R G B` on one photo after geometry. Place seeds inside each object away from boundaries. Use small radii on eyes only when detail is visible. For Python, pass a palette dict with colors and per-filename seed lists. A swatch may sample an explicitly supplied `color_reference`. See the README for syntax. Keep names and mappings in memory. Never save family profiles, search family folders, assume identities or attach inferred colors as genealogical evidence. When requested, verify possible uniforms or paint colors against contemporary sources and disclose uncertainty.
 
@@ -81,7 +97,7 @@ Ask for known colors or an authorized reference. Map confirmed swatches to the s
 
 ## Check the actual result
 
-Review the source and proposed repair side by side when authorized, including enlarged damage areas. Inspect borders and handwriting for accidental loss, check every face and look for residual folds, repeated texture and seams. Rework missed damage with targeted strokes before saving. A quality score alone cannot establish success. Compare related photos together for inconsistent skin, skies, clothing, color spill and faint color. Normalization limits extreme casts. When both models are available, compare `--color-model blend` for a mix of DDColor and Artistic. Apply the selected strength before documented tints. Preserve intentional neutrals. Report incomplete repairs, inferred detail and any review you could not perform.
+For images selected by the processing mode, review the source and proposed repair side by side when authorized, including enlarged damage areas. Inspect borders and handwriting for accidental loss, check every face and look for residual folds, repeated texture and seams. Rework missed damage with targeted strokes before saving. A quality score alone cannot establish success. Compare related photos together for inconsistent skin, skies, clothing, color spill and faint color. Normalization limits extreme casts. When both models are available, compare `--color-model blend` for a mix of DDColor and Artistic. Apply the selected strength before documented tints. Preserve intentional neutrals. Report incomplete repairs, inferred detail and any review you could not perform.
 
 ## Finish once
 
