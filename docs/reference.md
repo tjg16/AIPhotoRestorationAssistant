@@ -20,6 +20,10 @@ Choose a topic or search for a command option. Run `photo-restore restore --help
 - [Resuming and reviewing safely](#resuming-and-reviewing-safely)
 - [Testing, releases and maintenance](#testing-releases-and-maintenance)
 
+## Portrait finishing in 2.1.0
+
+See [the RapidRetouch manual](RAPIDRETOUCH.md) for setup, eligibility, bypass, diagnosis and controls. Check `photo-restore rapidretouch status` separately from ONNX preflight.
+
 ## Performance in 1.10.0
 
 For the local engine only, use intelligent review, Thorough and Vivid for colorized family scans. Keep the default `--color-model auto` to compare all installed color models. One worker can use multiple CPU cores. The engine retains model sessions within a memory budget, scales inference threads to available CPUs and reads ahead up to 32 MiB of the next batch input. Reading a cloud placeholder can trigger a local download from your storage provider. No scans are sent to a model service.
@@ -145,7 +149,7 @@ Use a 64-bit Python 3.11 or newer with compatible wheels. Python 3.11 or 3.13 is
 ```sh
 git clone https://github.com/tjg16/AIPhotoRestorationAssistant.git
 cd AIPhotoRestorationAssistant
-git switch --detach v2.0.0
+git switch --detach v2.1.0
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install ".[mcp]"
@@ -159,7 +163,7 @@ photo-restore restore "/path/to/scan.tif" --compact
 ```powershell
 git clone https://github.com/tjg16/AIPhotoRestorationAssistant.git
 Set-Location AIPhotoRestorationAssistant
-git switch --detach v2.0.0
+git switch --detach v2.1.0
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install ".[mcp]"
 .\.venv\Scripts\photo-restore.exe doctor
@@ -167,11 +171,11 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\photo-restore.exe restore "C:\Photos\scan.tif" --compact
 ```
 
-You can also install a downloaded release wheel with `python -m pip install "ai_photo_restoration_assistant-2.0.0-py3-none-any.whl[mcp]"` in a virtual environment. Omit `[mcp]` for a smaller command-line installation. Run `photo-restore models` after reviewing the terms below. `python -m photorestoration` works in place of `photo-restore`. Optional [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) must be available on PATH with English data. On macOS use `brew install tesseract`. On Debian or Ubuntu use `sudo apt install tesseract-ocr`.
+You can also install a downloaded release wheel with `python -m pip install "ai_photo_restoration_assistant-2.1.0-py3-none-any.whl[mcp]"` in a virtual environment. Omit `[mcp]` for a smaller command-line installation. Run `photo-restore models` after reviewing the terms below. `python -m photorestoration` works in place of `photo-restore`. Optional [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) must be available on PATH with English data. On macOS use `brew install tesseract`. On Debian or Ubuntu use `sudo apt install tesseract-ocr`.
 
 ## Processing options
 
-The skill and interactive terminal ask once per job. Press Enter for **Hybrid Intelligent**. The three routes are Fully Cloud AI Processing, Hybrid Intelligent and Local Processing Only. See the [2.0.0 manual](HYBRID.md) for process, approval, cost limits and provider integration. The following table covers lower-level local review controls. Agents can pass the choice explicitly. The processing option determines visual review, while `--mode` chooses the restoration treatment and `--thorough` adds local analysis.
+The skill and interactive terminal ask once per job. Press Enter for **Hybrid Intelligent**. The three routes are Fully Cloud AI Processing, Hybrid Intelligent and Local Processing Only. See the [processing manual](HYBRID.md) for process, approval, cost limits and provider integration. The following table covers lower-level local review controls. Agents can pass the choice explicitly. The processing option determines visual review, while `--mode` chooses the restoration treatment and `--thorough` adds local analysis.
 
 | Option | CLI value | Visual review |
 |---|---|---|

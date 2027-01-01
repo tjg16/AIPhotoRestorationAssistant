@@ -36,3 +36,7 @@ Keep a held session alive. Obtain consent before sharing a preview. After indivi
 ## Genealogy
 
 Follow the [genealogy contract](reference.md#ai-genealogy-research-assistant). Check authorization, living-person privacy, sensitive identifiers and publication rights separately. Keep the original citation and inventory linkage. Record restored and inferred details as derivative work. Never infer a person's name from the model or automatically edit a tree.
+
+## [RapidRetouch 2.1.0 integration](RAPIDRETOUCH.md)
+
+Use `rapidretouch="auto"` or `"off"` with the Python restoration or hybrid candidate API. Check the stage report before describing any visible treatment. Do not export competing trials.

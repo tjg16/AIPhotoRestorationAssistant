@@ -3,7 +3,7 @@
 **Restore family photographs with Hybrid Intelligent, cloud AI or local processing. Keep the original and get one high-quality JPG per finished photo.**
 
 [![Portable tests](https://github.com/tjg16/AIPhotoRestorationAssistant/actions/workflows/test.yml/badge.svg)](https://github.com/tjg16/AIPhotoRestorationAssistant/actions/workflows/test.yml)
-[Release v2.0.0](https://github.com/tjg16/AIPhotoRestorationAssistant/releases/tag/v2.0.0) · [Changelog](CHANGELOG.md) · [Technical reference](docs/reference.md) · [Agent skill](photorestoration/ai-photo-restoration-assistant/SKILL.md) · [MIT license](LICENSE)
+[Release v2.1.0](https://github.com/tjg16/AIPhotoRestorationAssistant/releases/tag/v2.1.0) · [Changelog](CHANGELOG.md) · [Technical reference](docs/reference.md) · [Agent skill](photorestoration/ai-photo-restoration-assistant/SKILL.md) · [MIT license](LICENSE)
 
 Use the assistant to repair a damaged print, prepare a family album for sharing, or create a viewing copy for a genealogy project. It compares treatments in memory, checks faces and fine detail, and can hold difficult photos for review. Colorization is optional. You can use a terminal, Python, or an AI agent.
 
@@ -13,7 +13,7 @@ Use the assistant to repair a damaged print, prepare a family album for sharing,
 
 *Dorothea Lange, Migrant Mother, Nipomo, California, 1936.* [Library of Congress, FSA 8b29516](https://www.loc.gov/pictures/collection/fsa/requests.html) · [Public-domain record](https://commons.wikimedia.org/wiki/File:Lange-MigrantMother02.jpg). The right image was produced locally with v1.9.0, Thorough processing and Rich color. The clothing colors are estimates. Open either image to check faces, hands and the negative border.
 
-## Processing options in 2.0.0
+## Processing options in 2.1.0
 
 | First choice | How it works | Review |
 |---|---|---|
@@ -24,6 +24,12 @@ Use the assistant to repair a damaged print, prepare a family album for sharing,
 Start with `photo-restore process scan.jpg -o finished/scan.jpg`. The menu defaults to Hybrid. A cloud route needs an authorized host editor, an existing matching edit or a trusted provider you configure. Choosing a route never uploads an image by itself. FLUX is excluded from automatic restoration. Generative edits can change faces and clothing. Inspect every subject before accepting the result.
 
 [Processing guide and examples](docs/HYBRID.md) · [Cloud privacy](docs/PRIVACY.md) · [Test protocol](docs/BENCHMARKS.md)
+
+## RapidRetouch portrait finishing
+
+Hybrid Intelligent and Local Processing Only can gently even skin tone, reduce shine and adjust facial lighting using [RapidRetouch](https://github.com/crispin81/RapidRetouch). Fully Cloud is unchanged. The assistant protects facial landmarks and skips unreliable detections. Portrait processing cannot recover lost facial detail.
+
+After installing the assistant, run `photo-restore rapidretouch status`. To opt in, review the [setup and terms](docs/RAPIDRETOUCH.md) and run `photo-restore rapidretouch install`. The separate source download is about 166 KB. No additional model weights are needed. The default `--rapidretouch auto` applies it to eligible faces when installed. Use `--rapidretouch off` for comparison. [Read the five-photo results](docs/BENCHMARKS.md).
 
 ## Contents
 
@@ -178,7 +184,7 @@ For repeatable tests, `photo-restore benchmark` measures synthetic repair masks 
 
 ## Model comparison
 
-The [MIT license](LICENSE) covers the project's original code. **Model weights, research code, conversions and runtime components have their own terms.** Check the exact download and upstream license before use or redistribution, particularly for commercial work. The [model manifest](photorestoration/models.py) records download locations and hashes. The [source list](docs/reference.md#models-hardware-and-privacy) links the distributions.
+The [core and skill](LICENSE) remain MIT. The separate portrait worker offers MIT or AGPL-3.0-only terms. The optional [RapidRetouch engine](LICENSE-RapidRetouch) retains its AGPL license. **Model weights, research code, conversions and runtime components have their own terms.** Check the exact download and upstream license before use or redistribution, particularly for commercial work. The [model manifest](photorestoration/models.py) records download locations and hashes. The [source list](docs/reference.md#models-hardware-and-privacy) links the distributions.
 
 | Model or tool | Purpose and tradeoff | Availability and terms to check |
 |---|---|---|

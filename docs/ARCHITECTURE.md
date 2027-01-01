@@ -28,3 +28,7 @@ The CPU checks selected accelerator tiles. A disagreement discards the whole pro
 ## Extension points
 
 Keep image operations deterministic where possible. Add opt-in effects to parser validation, job identity, agents and tests. Register weights with their digest and upstream terms. Add stage timing through `runtime.phase`. Include the change in the [regression suite](QUALITY_ASSURANCE.md) before enabling it by default.
+
+## [RapidRetouch 2.1.0 integration](RAPIDRETOUCH.md)
+
+The portrait adapter sends eligible RGB crops and YuNet landmarks through private pipes to a separate worker. Hybrid runs it before encoding the first candidate. Local runs it before tint, protection and enlargement. The local receipt includes the active revision.

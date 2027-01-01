@@ -22,3 +22,7 @@ The Thorough screen compares edges, relative facial chroma, rectangular chroma b
 4. Inspect before-and-after crops and report clipping, artifacts and disagreement. Record setup, median time, tail latency, memory, failure rate and holds. Stop publication for material unexplained regressions.
 
 Thresholds are project screening choices. Use a calibrated capture workflow for preservation claims. A single high average score can conceal a small but significant defect.
+
+## [RapidRetouch 2.1.0 integration](RAPIDRETOUCH.md)
+
+Run `python -m unittest tests.test_portrait`. Test with and without the pinned engine. Check landmark exclusions, locks, refusal of unexpected source bytes and the cloud bypass. Inspect actual before and after crops at full scale. An unchanged uncertain portrait is an intended outcome.

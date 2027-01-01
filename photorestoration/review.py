@@ -213,7 +213,7 @@ def compact(report):
         )
         if k in report
     }
-    for k in ("focus", "geometry_size", "reviewer", "verified_resume"):
+    for k in ("rapidretouch", "focus", "geometry_size", "reviewer", "verified_resume"):
         if k in report["stages"]:
             result[k] = report["stages"][k]
     if report["advisories"]:

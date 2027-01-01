@@ -72,7 +72,7 @@ def route_request(opts, argv, source, output):
         return None
     from . import workflow
 
-    args = [str(source), "--route", route]
+    args = [str(source), "--route", route, "--rapidretouch", opts.rapidretouch]
     if output:
         args += ["-o", str(output)]
     else:
@@ -84,6 +84,7 @@ def route_request(opts, argv, source, output):
     if opts.preview:
         args.append("--preview")
     allowed = {
+        "--rapidretouch",
         "--output",
         "-o",
         "--colorize",
@@ -307,11 +308,21 @@ def dispatch():
     argv = sys.argv[1:]
     if not argv or argv[0] in ("-h", "--help"):
         print(
-            "photo-restore {process,tune,reviewer,pilot,inventory,verify,restore,batch,split,genealogy,preflight,models,doctor,updates,benchmark,install-skill} ..."
+            "photo-restore {rapidretouch,process,tune,reviewer,pilot,inventory,verify,restore,batch,split,genealogy,preflight,models,doctor,updates,benchmark,install-skill} ..."
         )
         print("Run photo-restore restore --help for image options.")
         return
     cmd = argv.pop(0)
+    if cmd == "rapidretouch":
+        from . import portrait
+
+        p = argparse.ArgumentParser(prog="photo-restore rapidretouch")
+        p.add_argument("action", choices=["status", "install"])
+        args = p.parse_args(argv)
+        if args.action == "install":
+            portrait.install()
+        print(portrait.revision() or "not installed")
+        return
     if cmd == "process":
         from . import workflow
 

@@ -17,3 +17,7 @@ Use the URL and SHA-256 pair in [models.py](../photorestoration/models.py) as th
 Run `photo-restore preflight naf color scratch` for an offline inventory. Request approval before downloading missing weights. After setup, run `photo-restore models --verify naf color scratch`. A digest mismatch blocks use. Retain the original evidence, isolate the affected weight and verify its source before reinstalling. Never silently accept a changed digest.
 
 Confirm actual providers with a [hardware probe](PERFORMANCE.md). Keep CPU fallback available. Before upgrading an export, rerun the synthetic, real-model and representative photo checks and update the terms and model registry together.
+
+## [RapidRetouch 2.1.0 integration](RAPIDRETOUCH.md)
+
+RapidRetouch uses installed YuNet landmarks. Its optional source archive is verified independently from the ONNX manifest. Check `photo-restore rapidretouch status`. No standalone editor or extra portrait model is required.

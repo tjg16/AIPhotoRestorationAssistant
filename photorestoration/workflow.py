@@ -42,6 +42,12 @@ def main(argv):
     p.add_argument("source", type=Path)
     p.add_argument("-o", "--output", type=Path)
     p.add_argument("--route", choices=h.ROUTES)
+    p.add_argument(
+        "--rapidretouch",
+        choices=("auto", "off", "on"),
+        default="auto",
+        help="Optional local portrait finishing. On requires a verified engine.",
+    )
     p.add_argument("--plan", action="store_true")
     p.add_argument("--window", action="store_true")
     p.add_argument("--preview", action="store_true")
@@ -158,6 +164,7 @@ def main(argv):
             protect=a.lock,
             scratches=a.scratch,
             extensive=a.extensive,
+            rapidretouch=a.rapidretouch,
         )
         if item.digest != hashes[src]:
             raise ValueError("Input changed since planning")
@@ -223,6 +230,8 @@ def main(argv):
             "intelligent",
             "--hold-for-review",
             "--thorough",
+            "--rapidretouch",
+            a.rapidretouch,
             "--compact",
         ]
         args += (

@@ -53,6 +53,10 @@ def identity(a, region):
         if a.mode != "archival"
         else {}
     )
+    if a.mode != "archival" and a.rapidretouch != "off":
+        from . import portrait
+
+        opts["portrait_revision"] = portrait.revision()
     payload = [__version__, digest(a.source), region, opts, available]
     return hashlib.sha256(
         json.dumps(payload, sort_keys=True, default=int).encode()
@@ -63,6 +67,8 @@ def metadata(a):
     if a.no_provenance:
         return b""
     what = "Digitally converted" if a.mode == "archival" else "Digitally restored"
+    if a.stages.get("rapidretouch", {}).get("applied"):
+        what += ". RapidRetouch portrait adjustment"
     if a.colorize:
         what += (
             ". Estimated colorization"

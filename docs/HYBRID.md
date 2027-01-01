@@ -1,4 +1,4 @@
-# Processing guide for version 2.0.0
+# Processing guide for version 2.1.0
 
 [README](../README.md) · [Privacy](PRIVACY.md) · [Local controls](reference.md#processing-options)
 
@@ -9,6 +9,8 @@
 3. **Local Processing Only** uses the installed restoration models. No external editor or chat review is needed. Review locally with the desktop window. FLUX is excluded from automatic processing in all three routes.
 
 Selecting an option alone grants no upload permission. Use a separate output directory. Keep dates, handwriting and marks of uncertain origin. Never infer identity from a generated face. A cloud or hybrid reference requires individual visual review for every image before saving.
+
+For Hybrid or Local, [RapidRetouch](RAPIDRETOUCH.md) can finish eligible faces before JPEG verification. Use `--rapidretouch off` to bypass it. Hybrid skips the portrait pass if face counts disagree.
 
 ## First run
 

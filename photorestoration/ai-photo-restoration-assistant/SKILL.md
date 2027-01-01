@@ -3,7 +3,7 @@ name: ai-photo-restoration-assistant
 description: Restore faded, scratched, torn, noisy or blurry photographs and family scans using Hybrid Intelligent, fully cloud or local processing with automatic damage analysis, reference-guided face checks and ranked local treatments. Use for faithful historical photo repair, portrait enhancement, photo colorization, enlargement and print preparation. Deliver one high-quality JPEG per source.
 license: MIT
 metadata:
-  version: "2.0.0"
+  version: "2.1.0"
 ---
 
 # AI Photo Restoration Assistant
@@ -19,6 +19,12 @@ Ask first **Which processing option would you like?** Show exactly these three c
 3. **Local Processing Only**. Run local models with no external image service. Review holds locally.
 
 Then ask about color and the job details below. Never use FLUX or a generative face model as an automatic fallback. Preserve every subject, presentation, age, clothing, expression, pose and visible writing. If a seated or faded subject is missing from detection, explicitly protect the region. Reject changed people even if measurements pass. Do not use an inferred face as genealogical evidence.
+
+### RapidRetouch in Hybrid and Local Processing Only
+
+Keep the three choices above. Default to --rapidretouch auto. Check photo-restore rapidretouch status before promising portrait edits. If absent, offer optional installation from raw.githubusercontent.com (about 166 KB of pinned engine source including license, retained locally, no extra weights). Only use photo-restore rapidretouch install with approval. No download occurs during restoration. See the [portrait manual](references/rapidretouch.md).
+
+Check the rapidretouch report and distinguish applied, skipped and failed. Never force a missed subject or uncertain face. Compare every changed face with the scan, preserve expressions and personal marks and prefer --rapidretouch off if uncertain. Keep local-only reviews local. Fully Cloud bypasses the stage. Use in-memory previews for comparisons and export just one approved JPG.
 
 ### Cloud and Hybrid execution
 

@@ -8,7 +8,8 @@ dynamic = ["version"]
 description = "Hybrid, cloud-assisted and local family photo restoration for agents and people"
 readme = "README.md"
 requires-python = ">=3.11"
-license = "MIT"
+license = "MIT AND (MIT OR AGPL-3.0-only)"
+license-files = ["LICENSE", "LICENSE-RapidRetouch"]
 dependencies = [
  "numpy>=1.26,<3", "opencv-python-headless>=4.10,<6", "pillow>=11.2.1,<14",
  "pillow-heif>=0.22,<2", "onnxruntime>=1.20,<2", "platformdirs>=4,<5",

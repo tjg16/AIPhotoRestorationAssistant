@@ -17,3 +17,7 @@
 A cloud-backed originals folder can download placeholders during read-ahead. Set PHOTO_PREFETCH=0 to avoid speculative reads. Local processing does not disable iCloud or backups. Logs may contain filenames, review decisions or locations. Use compact reports and remove identifiers before posting a bug.
 
 Source EXIF is omitted from new JPEGs. The image itself, filename, handwriting and optional private job receipt may still identify people. Check sharing rights independently. Ordinary memory release cannot guarantee secure erasure from swap, backups or client history. Never commit private scans, named guides, previews or benchmark logs.
+
+## [RapidRetouch 2.1.0 integration](RAPIDRETOUCH.md)
+
+The optional installer downloads pinned Python source and its license. Only an explicit installation contacts GitHub. The portrait stage processes crops locally in memory. No exposure of face crops to a new service is required.

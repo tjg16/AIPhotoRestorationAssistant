@@ -144,6 +144,8 @@ def regions(rgb, aligned, protect):
     counts = []
     for image in (rgb, aligned):
         rows = assess.detect(image)
+        if not counts:
+            source_rows = rows
         counts.append(len(rows))
         for row in rows:
             x, y, b, t = row[:4]
@@ -163,7 +165,7 @@ def regions(rgb, aligned, protect):
         if not (0 <= x < r <= w and 0 <= y < b <= h):
             raise ValueError("Invalid protection bounds")
         mask[y:b, x:r] = 255
-    return mask, counts
+    return mask, counts, source_rows
 
 
 def fade(mask):
@@ -283,6 +285,7 @@ def candidate(
     protect=(),
     scratches=(),
     extensive=False,
+    rapidretouch="auto",
 ):
     if route not in ("cloud", "hybrid") or not 0 <= strength <= 2.5:
         raise ValueError("Invalid route or color level")
@@ -293,7 +296,7 @@ def candidate(
         reference if isinstance(reference, bytes) else Path(reference).read_bytes()
     )
     aligned, similarity, method = register(assess.gray(src), ref)
-    mask, counts = regions(src, aligned, protect)
+    mask, counts, source_rows = regions(src, aligned, protect)
     if route == "cloud" and counts[0] != counts[1]:
         raise ValueError(
             "Face count disagreement. Request another cloud edit or use Hybrid."
@@ -346,6 +349,20 @@ def candidate(
             if route == "cloud"
             else blend(src, aligned, mask, strength, 1 - 0.4 * attempt, extensive)
         )
+        if route == "hybrid":
+            from . import portrait
+
+            locks = np.zeros_like(mask) if protect else None
+            for left, top, right, bottom in protect:
+                locks[top:bottom, left:right] = 255
+            result, report["rapidretouch"] = portrait.apply(
+                result,
+                source_rows,
+                mode=rapidretouch if not attempt else "off",
+                color=bool(strength),
+                locks=locks,
+                uncertain=counts[0] != counts[1],
+            )
         data, decoded = encode(result, route)
         actual = resize(assess.gray(decoded), original.shape[1::-1])
         delta = cv.absdiff(original, actual)

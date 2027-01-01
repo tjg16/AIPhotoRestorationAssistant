@@ -39,6 +39,12 @@ p.add_argument(
 p.add_argument(
     "--raw-color", action="store_true", help="Skip normalization of estimated colors"
 )
+p.add_argument(
+    "--rapidretouch",
+    choices=("auto", "off", "on"),
+    default="auto",
+    help="Optional local portrait finishing. On requires a verified engine.",
+)
 p.add_argument("--mask", type=Path, help="White marks damage in the oriented source")
 p.add_argument("--faces", type=float, default=0, help="CodeFormer blend, 0 to 0.5")
 p.add_argument("--scale", type=int, choices=[1, 2, 4], default=1)
@@ -695,6 +701,18 @@ def finalize(
         with runtime.phase("guided"):
             rgb = guided.apply(rgb, plan, fields, a.stages)
         a.reasons.append("guided color review")
+    if guard is not None and a.mode != "archival" and not a.faces:
+        from . import portrait
+
+        rgb, a.stages["rapidretouch"] = portrait.apply(
+            rgb,
+            guard.all_rows,
+            mode=a.rapidretouch,
+            color=bool(a.colorize and not a.bw),
+            locks=protected,
+        )
+        if a.stages["rapidretouch"]["status"] == "worker failed":
+            a.reasons.append("RapidRetouch failed")
     if a.tint:
         rgb = film.palette(rgb, a.tint)
     if protected is not None and protected.any():

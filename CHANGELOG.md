@@ -2,6 +2,12 @@
 
 Version numbers follow [Semantic Versioning](https://semver.org/). Dates are YYYY-MM-DD.
 
+## [2.1.0](https://github.com/tjg16/AIPhotoRestorationAssistant/releases/tag/v2.1.0) (2027-01-01)
+
+- Add an optional pinned RapidRetouch source installer, isolated portrait worker and automatic eligibility checks for Hybrid Intelligent and Local Processing Only.
+- Protect landmarks, respect manual locks and skip mismatched face counts in Hybrid. Keep Fully Cloud unchanged.
+- Report applied crops, timing and skip reasons. Bind local receipts to the active portrait revision. Add [technical guidance](docs/RAPIDRETOUCH.md) and comparison tests.
+
 ## [2.0.0](https://github.com/tjg16/AIPhotoRestorationAssistant/releases/tag/v2.0.0) (2027-01-01)
 
 - Change the interactive menu to Fully Cloud AI Processing, Hybrid Intelligent (default) and Local Processing Only. Retain explicit local API and review flags.
