@@ -98,6 +98,7 @@ def doctor():
 
 
 WEIGHT_BYTES = dict(
+    scratch=75378775,
     yunet=232589,
     sface=38696353,
     naf=272006531,

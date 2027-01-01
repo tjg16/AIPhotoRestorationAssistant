@@ -40,6 +40,11 @@ def create(root):
         stroke: list[tuple[int, int, int, int, int]] | None = None,
         remove_mark: list[tuple[int, int, int, int, int]] | None = None,
         tint: list[tuple[int, int, int, int, int, int, int]] | None = None,
+        fold: list[tuple[int, int, int, int, int]] | None = None,
+        hint: list[tuple[int, int, int, int, int, int]] | None = None,
+        source_kind: Literal[
+            "auto", "mono", "sepia", "color", "hand", "faded"
+        ] = "auto",
         thorough: bool = False,
         orient: bool = False,
         glare: bool = False,
@@ -74,6 +79,8 @@ def create(root):
             args.color_model = color_model
             args.color_strength = color_strength
             args.stroke, args.remove_mark, args.tint = stroke, remove_mark, tint
+            args.fold = fold
+            args.source_kind, args.hint = source_kind, hint
             args.thorough = thorough
             if mode == "archival" and (colorize or glare or stains):
                 raise ValueError("Use faithful for repairs")

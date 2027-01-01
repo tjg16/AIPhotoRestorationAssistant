@@ -1,6 +1,6 @@
 """Public interface. Model setup and update checks are explicit operations."""
 
-__version__ = "1.3.0"
+__version__ = "1.4.0"
 
 
 def restore(source, output=None, **options):
@@ -18,12 +18,24 @@ def restore(source, output=None, **options):
             or switch not in parser._option_string_actions
         ):
             raise TypeError("Unsupported option " + key)
+        if key == "palette" and isinstance(value, dict):
+            import json
+
+            value = json.dumps(value)
         if value is None or value is False:
             continue
         if value is True:
             argv.append(switch)
             continue
-        repeated = key in ("stroke", "tint", "scan", "face_index", "remove_mark")
+        repeated = key in (
+            "stroke",
+            "tint",
+            "scan",
+            "face_index",
+            "remove_mark",
+            "hint",
+            "fold",
+        )
         for item in value if repeated else [value]:
             argv.append(switch)
             argv.extend(map(str, item if isinstance(item, (list, tuple)) else [item]))

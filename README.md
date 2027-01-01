@@ -1,6 +1,6 @@
 # AI Photo Restoration Assistant
 
-**v1.3.0** · [Releases](https://github.com/tjg16/AIPhotoRestorationAssistant/releases) · [Changelog](CHANGELOG.md) · [Agent instructions](photorestoration/ai-photo-restoration-assistant/SKILL.md) · [MIT](LICENSE)
+**v1.4.0** · [Releases](https://github.com/tjg16/AIPhotoRestorationAssistant/releases) · [Changelog](CHANGELOG.md) · [Agent instructions](photorestoration/ai-photo-restoration-assistant/SKILL.md) · [MIT](LICENSE)
 
 Restore historic family photographs on your own computer. Run it from a terminal, a Python application, an Agent Skills client or a local MCP client. Original files stay untouched. Each successful restoration saves **one quality-100, 4:4:4 sRGB JPEG**. Alternatives are compared in memory. No contact sheets, masks, reports or separate before-and-after files are saved.
 
@@ -15,7 +15,7 @@ Use a 64-bit Python 3.11 or newer with compatible wheels. Python 3.11 or 3.13 is
 ```sh
 git clone https://github.com/tjg16/AIPhotoRestorationAssistant.git
 cd AIPhotoRestorationAssistant
-git switch --detach v1.3.0
+git switch --detach v1.4.0
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install ".[mcp]"
@@ -29,7 +29,7 @@ photo-restore restore "/path/to/scan.tif"
 ```powershell
 git clone https://github.com/tjg16/AIPhotoRestorationAssistant.git
 Set-Location AIPhotoRestorationAssistant
-git switch --detach v1.3.0
+git switch --detach v1.4.0
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install ".[mcp]"
 .\.venv\Scripts\photo-restore.exe doctor
@@ -37,7 +37,7 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\photo-restore.exe restore "C:\Photos\scan.tif"
 ```
 
-You can also install a downloaded release wheel with `python -m pip install "ai_photo_restoration_assistant-1.3.0-py3-none-any.whl[mcp]"` in a virtual environment. Omit `[mcp]` for a smaller command-line installation. Run `photo-restore models` after reviewing the terms below. `python -m photorestoration` works in place of `photo-restore`. Optional [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) must be available on PATH with English data. On macOS use `brew install tesseract`. On Debian or Ubuntu use `sudo apt install tesseract-ocr`.
+You can also install a downloaded release wheel with `python -m pip install "ai_photo_restoration_assistant-1.4.0-py3-none-any.whl[mcp]"` in a virtual environment. Omit `[mcp]` for a smaller command-line installation. Run `photo-restore models` after reviewing the terms below. `python -m photorestoration` works in place of `photo-restore`. Optional [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) must be available on PATH with English data. On macOS use `brew install tesseract`. On Debian or Ubuntu use `sudo apt install tesseract-ocr`.
 
 ## Color choice and thorough restoration
 
@@ -75,7 +75,7 @@ photo-restore models --verify ddcolor artistic deoldify
 
 | --color-model | When to use |
 |---|---|
-| auto | First installed model in order of ddcolor, artistic, tiny, deoldify. Only one model runs. |
+| auto | First installed model in order of ddcolor, artistic, tiny, deoldify. In standard mode only one runs. Thorough mode ranks the installed options for monochrome and sepia sources. |
 | blend | Mix full DDColor (55%) with Artistic (45%) in memory. Requires both weights. |
 | ddcolor | Full DDColor, preferred for a variety of family photos. |
 | artistic | DDColor Artistic, an alternative when skin or clothing has an implausible cast. |
@@ -84,9 +84,67 @@ photo-restore models --verify ddcolor artistic deoldify
 
 Estimated colors are normalized per photograph to temper extreme saturation, smooth uneven face color and reduce casts near white and black. Use `--color-strength 1` for standard, `1.5` for richer or `2` for vivid color (range 0.5 to 2.5). Higher settings favor muted areas and limit the boost over detected faces. Strength is applied before known tints. Use `--raw-color` at strength 1 to bypass normalization. Compare related images visually as the software cannot know whether two people or garments match across frames.
 
-The models predict chroma using a 512-pixel square input. The engine combines it with the restored full-resolution lightness. Color can bleed across boundaries. Treat colors as interpretations, especially for uniforms and eyes. Use --tint for evidence-based adjustments. A Yes choice applies to every image, including existing color photos. Separate those first if their colors must be preserved.
+The models predict chroma using a 512-pixel square input. The engine combines it with the restored full-resolution lightness. Color can bleed across boundaries. Treat colors as interpretations, especially for uniforms and eyes. Use --tint for evidence-based adjustments. Standard Yes can recolor an existing color photo. Thorough mode estimates the source type first. Use No to avoid inferred color.
 
 Use **--thorough** for older scans. The detector checks the original, half and third resolution. Extra candidates include local contrast and NAFNet on eligible images unless deblurring is disabled. This takes longer. Safety checks may still choose a lighter treatment. No automatic face synthesis, enlargement or large tear reconstruction is implied.
+
+## Thorough restoration in 1.4
+
+```sh
+photo-restore preflight scratch lama ddcolor artistic color deoldify
+photo-restore models scratch
+photo-restore restore portrait.tif --thorough --colorize --color-strength 2
+photo-restore restore print.tif --thorough --no-colorize --fold 210 60 216 490 21
+photo-restore restore tear.tif --thorough --mode reconstructed --stroke 170 40 180 810 12 --no-colorize
+```
+
+Check model sources and permissions before installing. The optional scratch detector is a separate 75.4 MB download. Thorough processing uses more memory and can run several inferences per photo. All candidate images, subject masks and comparisons stay in memory. Only the selected JPEG is delivered.
+
+### Different damage needs different treatment
+
+| Condition | Treatment and review |
+|---|---|
+| Dust and thin scratches | Local fills at several scales. With the optional detector, two orientations plus ridge checks identify likely lines. Detected faces and OCR regions are excluded from the learned mask. Review possible damage boxes in the transformed frame. Use `--scratch-detector on` to require the weight, `off` to skip, or `auto` to use it when installed in thorough mode. |
+| Bent paper with detail | Repeat `--fold X1 Y1 X2 Y2 WIDTH` over illumination bands in oriented source coordinates. The interpolated low-frequency layer retains fine texture. Inspect lines crossing eyes or architectural edges manually. It cannot flatten physically displaced geometry. |
+| Lost emulsion or tears | Use precise `--stroke` selections or a mask in reconstructed mode. Long connected defects over 620 pixels receive overlapping LaMa passes in thorough mode. Keep facial synthesis off. Review patterns and edges at full size. |
+| Faded dyes or hand tinting | Estimate the print type and retain existing color. Mild highlight correction and chroma recovery apply to faded prints. Check the result for casts and clipping. |
+
+Use individual commands for masks, repair strokes, folds, tints and seed coordinates. Never reuse them on unrelated photos. Research informing this approach includes [Microsoft's old photo restoration work](https://www.microsoft.com/en-us/research/publication/bringing-old-photos-back-to-life/), [LaMa](https://arxiv.org/abs/2109.07161) and [Adobe's healing guidance](https://helpx.adobe.com/photoshop/using/tool-techniques/healing-brush-tool.html).
+
+### Color decisions and subject boundaries
+
+Use `--source-kind auto` with thorough mode, or override the estimate with `mono`, `sepia`, `faded`, `hand` or `color`. A small hand-tinted region and a stain can look similar to the classifier. Check the estimate with `--analyze`. For Yes, mono and sepia infer color. The other three preserve surviving hues with strength adjustments. `--raw-color` bypasses this routing and uses the standard model path.
+
+Automatic thorough inference ranks installed DDColor, Artistic, Tiny and DeOldify candidates by weak or excessive color, neutral casts, face outliers, possible bleed and model agreement. Apple Vision separates foreground subjects on supported Macs with macOS 14+ and Swift installed. Set PHOTO_VISION=0 to disable. Contours and detected faces provide portable regions. These are approximate masks and cannot identify every item of clothing or infer identity. A region can take its color from another candidate. Large images above 850 pixels on the long side and at least 220 on the short side use four overlapping detail crops, except for explicit blend. Full-resolution lightness guides the color boundaries. Each neural prediction still uses 512 × 512 inputs.
+
+The engine limits face color outliers, can retry excessive chroma or bleed, then screens the decoded JPEG. Batch mode flags unusual intensity across three or more results. These checks cannot establish historical accuracy. Confirm questionable results in memory with `--preview` before saving. See [instance-aware colorization](https://ericsujw.github.io/InstColorization/), [edge-aware upsampling](https://www.microsoft.com/en-us/research/publication/joint-bilateral-upsampling/) and [guided colorization](https://richzhang.github.io/InteractiveColorization/) for related techniques. This implementation uses its own heuristics and existing local colorizers.
+
+### Private family color references
+
+Repeat `--hint X Y RADIUS RED GREEN BLUE` to guide a connected region of similar brightness. Coordinates are in pixels after geometry and before enlargement. A boundary with little brightness contrast may need smaller hints. For several photos, reuse an authorized color and map its position per image. Use anonymous keys. The engine never searches a family archive. Example with the Python API:
+
+```python
+from photorestoration import restore
+
+palette = {
+    "colors": {"coat": [45, 66, 94], "car": {"sample": [20, 30, 40, 50]}},
+    "photos": {
+        "one.tif": [["coat", 113, 220, 24], ["car", 305, 310, 40]],
+        "two.tif": [["coat", 80, 120, 18]]
+    }
+}
+for name in palette["photos"]:
+    restore(name, thorough=True, colorize=True, color_strength=2,
+            palette=palette, color_reference="authorized-color-print.jpg")
+```
+
+Each seed is a key, x, y and radius. Reference samples use left, top, right and bottom in the oriented reference, with the last two excluded. Supply an authorized photo only for sampled colors. This reuses median swatches, never transfers facial features. CLI callers can provide inline JSON with `--palette` or set PHOTO_PALETTE for just the subprocess and pass `--palette env` with optional `--color-reference PATH`. Avoid private values in shell history. No palette is written. MCP uses explicit hint rows and cannot open an additional palette path.
+
+### Scanning and checking reproduction
+
+Use a color-managed scanner with sharpening disabled for a clean capture. Consider 600 optical ppi for small prints and 1200 for tiny details when the scanner resolves them. Capture in RGB even for monochrome and use high bit depth when available. The current working pipeline converts to 8-bit sRGB. Preserve the master separately. Use a calibrated display and a printer profile for print proofing. Changing DPI metadata alone adds no detail. Consult [FADGI](https://www.digitizationguidelines.gov/guidelines/digitize-technical.html) and [Library of Congress handling guidance](https://guides.loc.gov/preserving-photographs/handling) for fragile prints.
+
+Run `photo-restore benchmark --color sample1.jpg sample2.tif` on authorized real color photos. It grayscales each in memory and compares the recovered colors to the source. It reports mean CIE76 color difference, lightness error and available face and edge errors. Lower values indicate closer matches. Face and edge errors are proxies. No benchmark images or reports are saved. Compare across varied examples, especially portraits. A plausible reconstruction can still differ from the true color.
 
 ## What happens to a photo
 
@@ -189,7 +247,7 @@ Install the mcp extra. Point an MCP desktop client at the executable in the virt
 }
 ```
 
-Windows uses the Scripts directory and photo-restore-mcp.exe. Use `analyze_photo` with a relative photo path to obtain measurements. Use `restore_photo` with the same path and a colorize boolean. When unspecified outside archival mode, the tool returns the Yes/No question without saving. With colorize=true and no strength, the tool returns a second question with a recommended level and a strengths mapping before saving. Ask once and send the answers for every photo, for example `colorize=true` and `color_strength=2.0` for Vivid. Optional controls include color_model, color_strength, stroke, remove_mark, tint (use lists of coordinate rows for each selection type), thorough, mode, orient, glare, stains and film. The return includes a relative output path and assessment. No arbitrary command execution, downloads, reference lookup or public HTTP listener is exposed. A client with tool permission can restore files under its root. Avoid untrusted shared folders or links. A host may transmit tool messages to its own service. Review host privacy settings before connecting.
+Windows uses the Scripts directory and photo-restore-mcp.exe. Use `analyze_photo` with a relative photo path to obtain measurements. Use `restore_photo` with the same path and a colorize boolean. When unspecified outside archival mode, the tool returns the Yes/No question without saving. With colorize=true and no strength, the tool returns a second question with a recommended level and a strengths mapping before saving. Ask once and send the answers for every photo, for example `colorize=true` and `color_strength=2.0` for Vivid. Optional controls include color_model, color_strength, source_kind, stroke, fold, remove_mark, hint, tint (use lists of coordinate rows for each selection type), thorough, mode, orient, glare, stains and film. The return includes a relative output path and assessment. No arbitrary command execution, downloads, reference lookup or public HTTP listener is exposed. A client with tool permission can restore files under its root. Avoid untrusted shared folders or links. A host may transmit tool messages to its own service. Review host privacy settings before connecting.
 
 ### AI Genealogy Research Assistant
 
@@ -211,6 +269,7 @@ Weights are separate downloads. The [manifest](photorestoration/models.py) lists
 
 | Component | Function and source |
 |---|---|
+| Optional scratch detector | [ONNX conversion](https://huggingface.co/Saimon8420/old-photo-scratch-detection-web) of [Microsoft research weights](https://github.com/microsoft/Bringing-Old-Photos-Back-to-Life) |
 | YuNet and SFace | [Detection](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) and [similarity](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface) from OpenCV Zoo |
 | DBCNN | [Quality model and external data](https://huggingface.co/86Cao/IQA-ONNX-Models) |
 | NAFNet | [GoPro deblurring export](https://huggingface.co/kurzemnieks/nafnet-gopro-onnx) |

@@ -9,7 +9,7 @@ import sys
 import numpy as np
 
 for name in models.MODELS:
-    if name != "face" and name not in models.EXTRA_COLORS:
+    if name not in ("face", "scratch") and name not in models.EXTRA_COLORS:
         models.path(name)
 runner = [sys.executable, "-m", "photorestoration", "restore"]
 

@@ -27,7 +27,9 @@ def choose_color(opts, legacy=False):
     """Resolve both choices before creating any output directory."""
     if opts.inspect or opts.analyze or opts.mode == "archival" or opts.bw:
         return
-    if opts.colorize is None and (opts.tint or opts.color_model != "auto"):
+    if opts.colorize is None and (
+        opts.tint or opts.hint or opts.palette or opts.color_model != "auto"
+    ):
         opts.colorize = True
     prompted = opts.colorize is None
     if prompted:
@@ -66,6 +68,10 @@ def group(command, args):
     opts = parser.parse_args(["placeholder", *rest])
     if opts.output or opts.preview or opts.inspect:
         p.error("Use --analyze or specify output directory only")
+    if opts.hint or opts.tint or (command == "split" and opts.palette):
+        p.error("Use individual color hints per photo or batch with a named palette")
+    if opts.fold or opts.stroke or opts.mask:
+        p.error("Trace damage per photo")
     if opts.remove_mark:
         p.error("Use --remove-mark on individual photographs only")
     choose_color(opts)
@@ -98,15 +104,40 @@ def group(command, args):
             p.error("Existing destination. Choose another directory.")
         a.directory.mkdir(exist_ok=True, parents=True)
     failures = 0
+    colors = []
     for f, box, dest in jobs:
         opts.source, opts.output = f, dest
         try:
             result = run(opts, box)
             if result:
                 print(result)
+                if opts.thorough and opts.colorize:
+                    from .scene import lab, length
+
+                    with Image.open(result) as im:
+                        im.thumbnail((320, 320))
+                        field = lab(np.asarray(im))
+                    mid = (field[:, :, 0] > 20) & (field[:, :, 0] < 85)
+                    if mid.any():
+                        colors.append(
+                            (dest.name, float(np.median(length(field[:, :, 1:])[mid])))
+                        )
+
         except (Exception, SystemExit) as exc:
             failures += 1
             print(f, "failed", exc, file=sys.stderr)
+    if len(colors) >= 3:
+        median = np.median([c for _, c in colors])
+        for name, c in colors:
+            if abs(c - median) > max(6, median * 0.65):
+                print(
+                    "Compare batch color intensity",
+                    name,
+                    round(c, 1),
+                    "batch median",
+                    round(float(median), 1),
+                    file=sys.stderr,
+                )
     return int(bool(failures))
 
 
@@ -154,7 +185,18 @@ def main():
     if cmd == "benchmark":
         from .benchmark import benchmark
 
-        benchmark()
+        from .benchmark import color_benchmark
+
+        p = argparse.ArgumentParser(prog="photo-restore benchmark")
+        p.add_argument("--color", nargs="+", type=Path)
+        p.add_argument("--color-strength", type=float, default=1.0)
+        args = p.parse_args(argv)
+        if not 0.5 <= args.color_strength <= 2.5:
+            p.error("Choose a strength from 0.5 to 2.5")
+        if args.color:
+            color_benchmark(args.color, args.color_strength)
+        else:
+            benchmark()
         return
     if cmd == "install-skill":
         p = argparse.ArgumentParser()
@@ -174,7 +216,9 @@ def main():
         names = a.names or [
             n
             for n in models.MODELS
-            if n not in models.EXTRA_COLORS and (n != "face" or a.accept_noncommercial)
+            if n != "scratch"
+            and n not in models.EXTRA_COLORS
+            and (n != "face" or a.accept_noncommercial)
         ]
         if set(names) - models.MODELS.keys():
             p.error("Available models: " + ", ".join(models.MODELS))

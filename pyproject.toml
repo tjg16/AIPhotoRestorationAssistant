@@ -32,4 +32,4 @@ version = {attr = "photorestoration.__version__"}
 packages = ["photorestoration"]
 
 [tool.setuptools.package-data]
-photorestoration = ["ai-photo-restoration-assistant/SKILL.md", "ai-photo-restoration-assistant/agents/openai.yaml"]
+photorestoration = ["subjects.swift", "ai-photo-restoration-assistant/SKILL.md", "ai-photo-restoration-assistant/agents/openai.yaml"]

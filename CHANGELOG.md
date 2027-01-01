@@ -2,6 +2,14 @@
 
 Version numbers follow [Semantic Versioning](https://semver.org/). Dates are YYYY-MM-DD.
 
+## [1.4.0](https://github.com/tjg16/AIPhotoRestorationAssistant/releases/tag/v1.4.0) (2027-01-01)
+
+- Thorough mode compares available colorizers in memory, refines subject regions and overlapping detail crops, and checks final color. Apple Vision is optional.
+- Preserve surviving color in faded and hand-colored prints. Add bounded color seeds, shared private palettes and authorized reference swatches.
+- Add optional two-orientation scratch detection, traced fold shading correction and overlapping LaMa reconstruction on long selections.
+- Add real-color round-trip benchmarks, batch intensity warnings and scanning guidance. Photo-specific repair selections now require individual commands.
+- Continue delivering one quality-100 sRGB JPEG per photo. Model downloads remain separate.
+
 ## [1.3.0](https://github.com/tjg16/AIPhotoRestorationAssistant/releases/tag/v1.3.0) (2027-01-01)
 
 - Ask for color intensity once after Yes. Recommend Vivid (2.0) alongside Natural (1.0), Rich (1.5) and Maximum (2.5). No skips the follow-up.

@@ -34,6 +34,11 @@ EXTRA_COLORS = {
     ),
 }
 MODELS = {
+    "scratch": (
+        HF
+        + "Saimon8420/old-photo-scratch-detection-web/resolve/fdaf4799eaeb7f0ad50ea9e88ac86505486ce3be/scratch_detection_fp16w.onnx",
+        "842a7bb191664c3746a635f5a0b9734098d2558712d047e902ef8d39abb96541",
+    ),
     **EXTRA_COLORS,
     "sface": (
         "https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_recognition_sface/face_recognition_sface_2021dec.onnx",
@@ -141,7 +146,7 @@ def pixels(a):
     return np.clip(np.rint(a), 0, 255).astype(np.uint8)
 
 
-def repair(rgb, mask):
+def repair(rgb, mask, net=None):
     x, y, w, h = cv.boundingRect(mask)
     side = max(128, int(1.45 * max(w, h)))
     # Process the selected area in a square context window.
@@ -166,7 +171,9 @@ def repair(rgb, mask):
         "image": tensor(patch(rgb, cv.BORDER_REFLECT)),
         "mask": m[None, None].astype("float32"),
     }
-    fill = session("lama").run(None, data)[0][0].transpose(1, 2, 0)
+    if net is None:
+        net = session("lama")
+    fill = net.run(None, data)[0][0].transpose(1, 2, 0)
     # Warp only the visible rectangle back to full resolution.
     scale = side / 512
     mat = np.array(
@@ -183,7 +190,7 @@ def repair(rgb, mask):
     return rgb
 
 
-def colorize(rgb, model="auto"):
+def colorize(rgb, model="auto", net=None):
     """Predict only chroma. Keep the full-resolution lightness of the restoration."""
     import sys
 
@@ -212,7 +219,8 @@ def colorize(rgb, model="auto"):
     gray = cv.resize(lab, (512, 512), interpolation=cv.INTER_AREA)
     gray[:, :, 1:] = 0
     data = cv.cvtColor(gray, cv.COLOR_Lab2RGB).transpose(2, 0, 1)[None]
-    net = session(model)
+    if net is None:
+        net = session(model)
     if model == "deoldify":
         data = data * 255
     prediction = net.run(None, {net.get_inputs()[0].name: data})[0][0].transpose(

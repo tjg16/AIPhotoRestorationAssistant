@@ -5,7 +5,7 @@ import numpy as np
 from .models import pixels
 
 
-def normalize(rgb, faces=(), lightness=None):
+def normalize(rgb, faces=(), lightness=None, adaptive=False):
     """Restrain color casts and isolated saturation spikes in inferred color only."""
     lab = cv.cvtColor(rgb.astype("float32") / 255, cv.COLOR_RGB2Lab)
     if lightness is not None:
@@ -20,6 +20,8 @@ def normalize(rgb, faces=(), lightness=None):
     if len(mid) > 100:
         typical = np.percentile(np.linalg.norm(mid[:, 1:], axis=1), 85)
         gain = np.clip(21 / max(typical, 1), 0.60, 1.22)
+    if adaptive:
+        gain = max(gain, 0.95)
     ab *= gain
     for row in faces:
         # Smooth hue fluctuations within a face, keeping each person's own average color.
@@ -42,7 +44,7 @@ def normalize(rgb, faces=(), lightness=None):
         region += 0.5 * weight[:, :, None] * (center - region)
     # Soft saturation limit plus gradual neutralization near black and paper white.
     norm = cv.magnitude(ab[:, :, 0], ab[:, :, 1])
-    limit = np.minimum(1, 30 / np.maximum(norm, 1))
+    limit = np.minimum(1, (65 if adaptive else 30) / np.maximum(norm, 1))
     rolloff = np.minimum(np.clip((100 - light) / 16, 0, 1), np.clip(light / 14, 0, 1))
     ab *= (limit * rolloff)[:, :, None]
     return pixels(255 * cv.cvtColor(lab, cv.COLOR_Lab2RGB))

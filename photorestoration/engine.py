@@ -5,7 +5,7 @@ from PIL import Image, ImageOps, ImageCms
 import pillow_heif
 import cv2 as cv
 import numpy as np
-from . import models, assess, enhance, film, finish
+from . import models, assess, enhance, film, finish, scene, retouch
 
 p = argparse.ArgumentParser(description="One local JPEG per photo. No overwrite.")
 p.add_argument("source", type=Path)
@@ -106,6 +106,31 @@ p.add_argument(
     type=int,
     metavar=("L", "T", "R", "B", "RED", "GREEN", "BLUE"),
 )
+p.add_argument(
+    "--source-kind",
+    choices=["auto", "mono", "sepia", "faded", "color", "hand"],
+    default="auto",
+)
+p.add_argument(
+    "--hint",
+    nargs=6,
+    type=int,
+    action="append",
+    metavar=("X", "Y", "RADIUS", "R", "G", "B"),
+)
+p.add_argument("--palette", help="Private JSON string of colors and per-photo seeds")
+p.add_argument(
+    "--color-reference", type=Path, help="Authorized photo for palette swatches"
+)
+p.add_argument(
+    "--fold",
+    nargs=5,
+    action="append",
+    type=int,
+    metavar=("X1", "Y1", "X2", "Y2", "WIDTH"),
+    help="Trace a paper bend with surviving detail",
+)
+p.add_argument("--scratch-detector", choices=("auto", "on", "off"), default="auto")
 parser = p
 
 
@@ -120,9 +145,19 @@ def run(a, region=None):
         a.color_strength = 1.0
     if not 0.5 <= a.color_strength <= 2.5 or (a.color_strength != 1 and not a.colorize):
         raise ValueError("Use --colorize with strength between 0.5 and 2.5")
+    if a.palette == "env":
+        a.palette = os.environ.get("PHOTO_PALETTE")
+        if not a.palette:
+            raise ValueError("Missing PHOTO_PALETTE JSON")
+    if a.color_reference and not a.palette:
+        raise ValueError("Color reference requires a palette")
+    if (a.hint or a.palette) and not a.colorize:
+        raise ValueError("Color hints require --colorize")
     if a.tint and not a.colorize:
         raise ValueError("Use --colorize with --tint")
-    if a.mode == "archival" and (a.glare or a.stains or a.scan or a.remove_mark):
+    if a.mode == "archival" and (
+        a.glare or a.stains or a.scan or a.remove_mark or a.fold
+    ):
         raise ValueError("Choose faithful for repairs")
     dest = a.output or a.source.with_name(a.source.stem + "-restored.jpg")
     if dest.suffix.lower() != ".jpg" or (
@@ -183,6 +218,8 @@ def run(a, region=None):
     )
     w, h = im.size
     original = rgb
+    if a.fold:
+        rgb = retouch.flatten(rgb, a.fold)
     marks = None
     if a.remove_mark:
         marks = np.zeros((h, w), np.uint8)
@@ -221,7 +258,11 @@ def run(a, region=None):
         if not np.any(mask) or mask.mean() > 255 * 0.4:
             p.error("Check damage selection")
         if a.mode == "reconstructed":
-            rgb = finish.repair_regions(rgb, mask, models.repair)
+            rgb = (
+                retouch.reconstruct(rgb, mask)
+                if a.thorough
+                else finish.repair_regions(rgb, mask, models.repair)
+            )
         else:
             rgb = cv.inpaint(rgb, mask, 3, cv.INPAINT_TELEA)
     turns = film.orient(original) if a.orient else 0
@@ -271,10 +312,25 @@ def run(a, region=None):
             assess.log("Approved annotation pixels", int(selected.sum()))
         if a.glare or a.stains:
             rgb = film.clean(rgb, guard.all_rows, protected, a.glare, a.stains)
+        kind = scene.classify(source) if a.source_kind == "auto" else a.source_kind
+        assess.log("Print type estimate", kind)
+        if not a.no_auto_repair and (
+            a.scratch_detector == "on"
+            or (
+                a.thorough
+                and a.scratch_detector == "auto"
+                and models.filename("scratch").is_file()
+            )
+        ):
+            extra = retouch.scratch_mask(rgb, guard.all_rows, protected)
+            if extra.any() and not a.analyze:
+                rgb = retouch.mend(rgb, extra)
         rgb = enhance.restore(rgb, a, guard)
         if a.analyze:
             return
-    if a.colorize:
+    if a.colorize and not a.raw_color and (a.thorough or a.source_kind != "auto"):
+        rgb = scene.restore(rgb, guard.all_rows, kind, a.color_model, a.color_strength)
+    elif a.colorize:
         light = None
         if not a.raw_color:
             light = cv.cvtColor(rgb.astype("float32") / 255, cv.COLOR_RGB2Lab)[
@@ -285,6 +341,25 @@ def run(a, region=None):
             rgb = finish.normalize(rgb, guard.all_rows, light)
             assess.log("Normalized inferred color using original lightness")
         rgb = finish.vibrance(rgb, guard.all_rows, a.color_strength)
+    hints = list(a.hint or [])
+    if a.palette:
+        reference = None
+        if a.color_reference:
+            with Image.open(a.color_reference) as raw:
+                if raw.width * raw.height > 80000000:
+                    raise ValueError("Oversized reference")
+                ref = ImageOps.exif_transpose(raw)
+                if ref.info.get("icc_profile"):
+                    ref = ImageCms.profileToProfile(
+                        ref,
+                        ImageCms.ImageCmsProfile(io.BytesIO(ref.info["icc_profile"])),
+                        profile,
+                        outputMode="RGB",
+                    )
+                reference = np.array(ref.convert("RGB"))
+        hints.extend(scene.palette_hints(a.palette, a.source.name, reference))
+    if hints:
+        rgb = scene.hint_colors(rgb, hints)
     if a.tint:
         rgb = film.palette(rgb, a.tint)
     if protected is not None and protected.any():
@@ -325,6 +400,21 @@ def run(a, region=None):
     buf.seek(0)
     with Image.open(buf) as check:
         check.load()
+        if a.colorize and a.thorough:
+            decoded = np.asarray(check)
+            if a.print_size:
+                fw, fh = ImageOps.contain(
+                    Image.new("L", rgb.shape[1::-1]), check.size
+                ).size
+                left, top = (check.width - fw) // 2, (check.height - fh) // 2
+                decoded = decoded[top : top + fh, left : left + fw]
+            scene.audit(
+                decoded,
+                [
+                    np.asarray(row[:4]) * decoded.shape[1] / source.shape[1]
+                    for row in guard.all_rows
+                ],
+            )
         if guard and guard.rows and not a.preview:
             checked = np.array(check)
             if a.print_size:

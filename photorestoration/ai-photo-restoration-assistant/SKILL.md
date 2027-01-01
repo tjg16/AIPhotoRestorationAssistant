@@ -3,7 +3,7 @@ name: ai-photo-restoration-assistant
 description: Restore faded, scratched, torn, noisy or blurry photographs and family scans on the local computer with automatic damage analysis, reference-guided face checks and ranked local treatments. Use for faithful historical photo repair, portrait enhancement, photo colorization, enlargement and print preparation. Deliver one high-quality JPEG per source.
 license: MIT
 metadata:
-  version: "1.3.0"
+  version: "1.4.0"
 ---
 
 # AI Photo Restoration Assistant
@@ -27,7 +27,7 @@ For Yes pass `--colorize --color-strength VALUE` on every CLI call. With MCP pas
 
 ## Plan with the user before rendering
 
-1. Check the installed command, version and environment first. Use `photo-restore preflight` for offline checksum verification and the model folder, missing URLs, download bytes and damaged weights. For a tailored check use `photo-restore preflight yunet sface naf dbcnn_model` plus only needed keys such as lama, ddcolor, artistic, color (Tiny), sr or face. Reuse verified models. Skip unnecessary downloads. If software is missing, check local virtual environments before proposing an install.
+1. Check the installed command, version and environment first. Use `photo-restore preflight` for offline checksum verification and the model folder, missing URLs, download bytes and damaged weights. For a tailored check use `photo-restore preflight yunet sface naf dbcnn_model` plus only needed keys such as scratch, lama, ddcolor, artistic, color (Tiny), sr or face. Reuse verified models. Skip unnecessary downloads. If software is missing, check local virtual environments before proposing an install.
 2. Ask once before any required downloads unless already authorized. List missing components, hosts, approximate total size including separate package estimates, installation path, retention and local inference. Offer **Yes, download** or **No, use available tools** and explain limitations. Never repeat another computer's estimate. Use `photo-restore models KEY ...` only for approved missing weights. Flag damaged files separately before replacement. For a temporary setup use an isolated temporary environment and PHOTO_MODELS folder and remove those after the job. Keep existing installations intact.
 3. Inspect every authorized image for soft faces, overlaid writing, torn edges, dust, folds, fading and color clues. Only bring previews into chat with permission. If unavailable, ask for descriptions or coordinates and disclose the limits of automatic inspection. Never invent observations. Group the relevant unanswered questions below into one short exchange for this job. Refer to actual filenames and features when available. Wait for replies before committing changes. Reuse explicit instructions across the batch.
    - **How should I treat faces?** Recommend **Keep them authentic**. Preserve softness when detail is missing. Offer inferred reconstruction only with a clear explanation and permission. No `--faces` by default, even when using LaMa for paper damage.
@@ -45,6 +45,22 @@ photo-restore restore "/absolute/path/scan.tif" --stroke 82 51 85 117 3
 
 The second command illustrates a final render. Choose actual coordinates from the oriented photograph. Omit strokes unless damage is confirmed. Inspect the supplied photo if already visible. Keep local photos on device unless the user authorizes sending them to a service, including for model-based visual review. For strictly local work rely on local measurements and user-described defects. Never upload a photo for inference by default. Do not modify family trees or publish photos.
 
+## Thorough review for family prints
+
+Use `--thorough` for historic photos by default. Check the source classification in `--analyze`. If a stained monochrome or sepia image is mistaken for color, set `--source-kind mono` or `sepia`. For genuine faded color, hand-painted prints and surviving color select `faded`, `hand` or `color`. These retain the surviving hues. Honor No and omit color controls. Review uncertain cases with the user before replacing surviving color.
+
+For Yes, prefer `--color-model auto` in thorough mode. Compare the winning scene, local subject regions, boundaries and the final color review. Use an explicit model for a targeted retry. Check a representative portrait, group and outdoor scene before a large job. Inspect faces, shadows and neutral fabric closely. Verify color around hair, eyeglasses, hands, buttons, uniforms, cars and foliage. A flagged cast can be genuine scene lighting. Compare the same person or object across related prints only when the link is confirmed.
+
+Ask for known colors or an authorized reference. Map confirmed swatches to the same named palette key across related photos or use repeated `--hint X Y RADIUS R G B` on one photo after geometry. Place seeds inside each object away from boundaries. Use small radii on eyes only when detail is visible. For Python, pass a palette dict with colors and per-filename seed lists. A swatch may sample an explicitly supplied `color_reference`. See the README for syntax. Keep names and mappings in memory. Never save family profiles, search family folders, assume identities or attach inferred colors as genealogical evidence. When requested, verify possible uniforms or paint colors against contemporary sources and disclose uncertainty.
+
+## Retouch by damage type
+
+- Inspect at full size when authorized. Compare adjacent texture before deciding that a line is damage. Protect dates, signatures, pores, freckles, expressions, weave, jewelry and badges. Use repeat scans of the same print when available.
+- For dust and thin scratches use local healing first. Thorough mode uses the optional scratch model if installed. Review flagged boxes in the transformed image. Face and text exclusions can leave damage in place. When uncertain disable automatic repair. Never treat every line as a scratch.
+- For a bright or dark paper bend with visible texture trace `--fold X1 Y1 X2 Y2 WIDTH` across the full highlight and shadow in oriented input coordinates. It softens illumination differences. It cannot realign displaced paper. For missing emulsion inside a bend add a narrow stroke along the missing portion only.
+- For missing areas use `--thorough --mode reconstructed` with approved strokes or a mask. Review seams, repeated patterns, ghost edges, overly smooth texture and changes in facial features. Repair broad background damage separately from delicate details. Do not invent missing faces or lettering. Recheck the final encoded image and report residual damage.
+- For future scans recommend true optical 600 ppi for typical small prints, higher optical sampling for very small originals when justified, RGB capture even for monochrome, a color-managed scanner and no aggressive sharpening. Never press a fragile folded original flat.
+
 ## Automatic workflow
 
 - For historical family scans, especially high-resolution scans or an earlier disappointing result, use `--thorough` with faithful mode. It checks multiple scratch widths and compares local contrast and deblurring even if scan grain makes edges appear sharp. Preserve faces, handwriting and authentic texture. Review selection logs and report significant untreated damage or limited improvements. Do not infer that every model ran or that a clean diagnostic guarantees a good restoration.
@@ -60,7 +76,7 @@ The second command illustrates a final render. Choose actual coordinates from th
 - For approved later marks only, trace each line with repeated `--remove-mark X1 Y1 X2 Y2 WIDTH` on its own photograph. This overrides text protection only inside the selection. Use individual restore calls for these frames. Never copy one photo's selections across a batch.
 - Use `--denoise` only for visible noise. Apply `--rotate DEGREES` counterclockwise then `--crop LEFT TOP RIGHT BOTTOM` only when warranted. Repair coordinates precede both. Right and bottom are exclusive.
 - Reserve `--mode reconstructed --faces 0.2` for requested facial reconstruction or clear permission to infer missing facial details. YuNet locates suitable faces and CodeFormer uses 0.95 fidelity with a limited blend across all qualifying faces. For noncommercial use only under the [S-Lab license](https://github.com/sczhou/CodeFormer/blob/master/LICENSE). Avoid if any face should remain unchanged. Compare eyes, age, teeth, facial asymmetry and expression. Skip if uncertain.
-- For requested colorization use `--colorize` (auto prefers full DDColor, then Artistic, Tiny or DeOldify Stable when installed). Use `--bw` for requested monochrome. For deliberate enlargement use `--scale 2` or `--scale 4` (tiled Real-ESRGAN with Lanczos blending). Check fine lettering, faces and tile boundaries. Explain inferred detail or estimated colors in chat. No model recovers verifiable missing evidence.
+- For requested colorization use `--colorize` (outside thorough mode auto prefers full DDColor, then Artistic, Tiny or DeOldify Stable when installed). Use `--bw` for requested monochrome. For deliberate enlargement use `--scale 2` or `--scale 4` (tiled Real-ESRGAN with Lanczos blending). Check fine lettering, faces and tile boundaries. Explain inferred detail or estimated colors in chat. No model recovers verifiable missing evidence.
 - For an exact print use e.g. `--print-size 8 10 --dpi 300` in inches, width first. Fit uses white padding and preserves the entire frame. Crop deliberately first only if authorized for full bleed. DPI alone does not add detail. No print resizing by default.
 
 ## Check the actual result
