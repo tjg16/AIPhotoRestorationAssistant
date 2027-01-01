@@ -111,6 +111,30 @@ class ReviewSession:
         self.cap = limit_mib * 1024**2
         self.base = None
         self.pending = OrderedDict()
+        from . import workers
+
+        workers.register(self)
+
+    def retained(self):
+        total = sum(len(v[2]) for v in list(self.pending.values()))
+        base = self.base
+        if base:
+            source, rgb, mask, guard, _, _ = base[2]
+            total += sum(getattr(x, "nbytes", 0) for x in (source, rgb, mask))
+            total += (
+                sum(
+                    getattr(x, "nbytes", 0)
+                    for x in vars(guard).values()
+                    if x is not source and isinstance(getattr(x, "nbytes", None), int)
+                )
+                if guard is not None
+                else 0
+            )
+            total += sum(
+                getattr(v[-1] if k == "last" else v, "nbytes", 0)
+                for k, v in list(base[3].items())
+            )
+        return total
 
     def clear(self):
         self.base = None
@@ -131,6 +155,11 @@ class ReviewSession:
         self.pending[key] = (options, region, buf.getvalue())
         while sum(len(v[2]) for v in self.pending.values()) > self.cap:
             self.pending.popitem(last=False)
+        if self.retained() > self.cap:
+            self.base = None
+        from . import workers
+
+        workers.trim()
         a.review_report["pending_id"] = key
 
     def preview(self, key, box=None, gray=False):

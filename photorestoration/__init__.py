@@ -2,10 +2,10 @@
 
 from .review import ReviewRequired as ReviewRequired, ReviewSession as ReviewSession
 
-__version__ = "1.9.0"
+__version__ = "1.10.0"
 
 
-def restore(source, output=None, *, report=None, session=None, **options):
+def restore(source, output=None, *, report=None, session=None, cancel=None, **options):
     """Return the one verified JPEG path. Options follow the restore CLI."""
     from .engine import run, parser
     from pathlib import Path
@@ -54,6 +54,7 @@ def restore(source, output=None, *, report=None, session=None, **options):
             argv.extend(map(str, item if isinstance(item, (list, tuple)) else [item]))
     try:
         args = parser.parse_args(argv)
+        args.cancel = cancel
         if session is not None:
             args.session = session
             args.hold_for_review = True
@@ -67,7 +68,7 @@ def restore(source, output=None, *, report=None, session=None, **options):
         raise ValueError("Invalid options or failed restoration checks") from e
 
 
-def review_stream(jobs, *, limit_mib=128):
+def review_stream(jobs, *, limit_mib=128, group_models=False):
     """Yield (source, path, report, session) with at most one render ahead.
 
     Pass an authorized sequence of (source, destination, options) triples. Use
@@ -101,7 +102,7 @@ def review_stream(jobs, *, limit_mib=128):
             path = None
         return source, path, report, session
 
-    items = list(jobs)
+    items = list(workers.ordered(jobs) if group_models else jobs)
     if len({Path(d).resolve() for _, d, _ in items if d is not None}) != len(items):
         raise ValueError("Choose distinct destinations")
     with ThreadPoolExecutor(max_workers=1) as pool:
@@ -112,6 +113,7 @@ def review_stream(jobs, *, limit_mib=128):
             if (
                 i + 1 < len(items)
                 and workers.available() > 4500
+                and not workers.pressure()
                 and os.getenv("PHOTO_OVERLAP") != "0"
             ):
                 future = pool.submit(process, items[i + 1])

@@ -2,6 +2,13 @@
 
 Version numbers follow [Semantic Versioning](https://semver.org/). Dates are YYYY-MM-DD.
 
+## [1.10.0](https://github.com/tjg16/AIPhotoRestorationAssistant/releases/tag/v1.10.0) (2027-01-01)
+
+- Reuse CPU verification sessions, cache compiled Core ML models and check multiple tiles with full CPU replay on disagreement.
+- Coordinate memory, idle eviction, cancellation and local processing. Report stage timings and decoded JPEG differences.
+- Inspect color patches, clothing, skin, clipping and confirmed swatches. Retry residual damage inside verified selections.
+- Expand quality regression tests and engineering manuals. Keep one quality-100 4:4:4 sRGB JPEG per completed photo.
+
 ## [1.9.0](https://github.com/tjg16/AIPhotoRestorationAssistant/releases/tag/v1.9.0) (2027-01-01)
 
 - Accelerate Apple silicon deblurring with fixed Core ML tiles, a first-tile CPU comparison and CPU fallback. Add local hardware timing with `photo-restore tune`.

@@ -339,6 +339,10 @@ def corrections(rgb, rows, report):
 def paired(source, decoded, rows, a):
     sample = assess.small(source, 768)
     result = cv.resize(decoded, sample.shape[1::-1], interpolation=cv.INTER_AREA)
+    if getattr(a, "thorough", False):
+        from . import quality
+
+        quality.inspect(sample, result, rows, a, sample.shape[1] / source.shape[1])
     y, z = map(assess.gray, (sample, result))
     before = cv.Canny(y, 55, 125) > 0
     after = cv.Canny(z, 55, 125)

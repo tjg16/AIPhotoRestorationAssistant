@@ -1,10 +1,65 @@
-"""Bounded process-local inference cache. Never retain an image or embeddings."""
+"""Bounded session pool for inference. ReviewSession owns guided-edit buffers."""
 
 from collections import OrderedDict
-import os, sys, threading
+import os, sys, threading, time, weakref
 from pathlib import Path
+from . import runtime
 
-pool = OrderedDict()
+from typing import Any
+
+sessions: weakref.WeakSet[Any] = weakref.WeakSet()
+deadline = 0.0
+timer: threading.Timer | None = None
+
+
+def expire():
+    global timer
+    with lock:
+        remaining = deadline - time.monotonic()
+        timer = None
+        if remaining <= 0:
+            pool.clear()
+        else:
+            schedule(remaining)
+
+
+def schedule(seconds):
+    global timer
+    if timer is None and seconds:
+        timer = threading.Timer(seconds, expire)
+        timer.daemon = True
+        timer.start()
+
+
+def register(session):
+    with lock:
+        sessions.add(session)
+
+
+def retained():
+    return sum(s.retained() for s in list(sessions)) // 1048576
+
+
+def trim():
+    with lock:
+        budget = runtime.Policy.read().cache - retained()
+        while pool and sum(x[0] for x in pool.values()) > budget:
+            pool.popitem(last=False)
+
+
+def pressure():
+    from .archive import swap
+
+    global last_swap
+    now = swap()
+    rising = now is not None and last_swap is not None and now - last_swap > 64
+    last_swap = now
+    return rising or available() < runtime.Policy.reserve
+
+
+last_swap = None
+
+pool: OrderedDict[tuple, tuple[int, Any]] = OrderedDict()
 lock = threading.RLock()
 
 
@@ -22,6 +77,8 @@ def available():
                 )
             )
             return pages * os.sysconf("SC_PAGE_SIZE") // 1048576
+        if sys.platform == "win32":
+            return runtime.windows_free()
         if sys.platform.startswith("linux"):
             for line in Path("/proc/meminfo").read_text().splitlines():
                 if line.startswith("MemAvailable:"):
@@ -36,13 +93,17 @@ def stamp(p):
     return str(p), s.st_size, s.st_ino, s.st_mtime_ns, s.st_ctime_ns
 
 
-def session(name, model):
+def session(name, model, cpu=False):
+    global deadline
+    runtime.checkpoint()
+    policy = runtime.Policy.read()
     files = [model.filename(name)]
     if name == "dbcnn_model":
         files.append(model.filename("dbcnn_data"))
     key = (
         name,
-        threads(),
+        cpu,
+        thread_limit(),
         os.getenv("PHOTO_COREML"),
         os.getenv("RESTORE_CPU"),
         tuple(stamp(p) for p in files),
@@ -52,7 +113,10 @@ def session(name, model):
         free = available()
         # Approximate weights budget, allowing additional room for activation buffers.
         cap = (
-            min(4600, max(0, free + sum(v[0] for v in pool.values()) - 4200))
+            min(
+                policy.cache - retained(),
+                max(0, free + sum(v[0] for v in pool.values()) - policy.reserve),
+            )
             if free > 3000
             else 0
         )
@@ -65,14 +129,30 @@ def session(name, model):
             pool.popitem(last=False)
         stage = model.audit.get()
         if obj is None:
-            obj = (size, model.open_session(name))
+            before = runtime.rss()
+            with runtime.phase("load_" + name + ("_cpu" if cpu else "")):
+                net = (
+                    model.open_session(name, cpu_only=True)
+                    if cpu
+                    else model.open_session(name)
+                )
+            obj = (max(1, size, runtime.rss() - before), net)
         elif stage is not None:
             stage.setdefault("reused", []).append(name)
             stage.setdefault("model_revisions", {})[name] = model.MODELS[name][1][:12]
-        if cap and size <= cap:
+        if 0 < obj[0] <= cap:
             pool[key] = obj
+            while sum(x[0] for x in pool.values()) > cap:
+                pool.popitem(last=False)
+            deadline = time.monotonic() + policy.idle
+            if policy.idle:
+                schedule(policy.idle)
+            else:
+                pool.clear()
         if stage is not None:
-            stage.setdefault("providers", {})[name] = obj[1].get_providers()
+            stage.setdefault("providers", {})[name + ("_cpu" if cpu else "")] = obj[
+                1
+            ].get_providers()
         return obj[1]
 
 
@@ -119,6 +199,7 @@ def prefetch(jobs):
                 and (not task or task.done())
                 and os.getenv("PHOTO_PREFETCH") != "0"
                 and jobs[i + 1][0] != job[0]
+                and not pressure()
             ):
                 task = pool.submit(read, jobs[i + 1][0])
             yield job
@@ -158,7 +239,11 @@ def remember_base(a, key, source, rgb, protected, guard, mono, hints):
     session = a.session
     session.base = None
     cost = source.nbytes + rgb.nbytes + protected.nbytes
-    if cost > session.cap or available() < 3000 or os.getenv("PHOTO_CACHE") == "0":
+    if (
+        cost + session.retained() > session.cap
+        or available() < 3000
+        or os.getenv("PHOTO_CACHE") == "0"
+    ):
         return
     session.base = (
         key,
@@ -168,8 +253,9 @@ def remember_base(a, key, source, rgb, protected, guard, mono, hints):
     )
 
 
-def tune(names):
-    """Probe only installed networks on generated data. Never persist settings."""
+def tune(names, profile=False):
+    import tempfile
+
     from . import models
     import numpy as np
     import time, json, statistics
@@ -209,9 +295,16 @@ def tune(names):
                 RESTORE_CPU="1" if backend == "cpu" else "0",
                 PHOTO_COREML=name,
             ):
-                with redirect_stderr(io.StringIO()):
+                with (
+                    redirect_stderr(io.StringIO()),
+                    tempfile.TemporaryDirectory() as directory,
+                ):
                     start = time.monotonic()
-                    net = models.open_session(name)
+                    net = (
+                        models.open_session(name, profile=directory)
+                        if profile
+                        else models.open_session(name)
+                    )
                     result = infer(net, name)
                     first = time.monotonic() - start
                     if reference is None:
@@ -221,12 +314,21 @@ def tune(names):
                         start = time.monotonic()
                         result = infer(net, name)
                         measurements.append(time.monotonic() - start)
+                    provider_us: dict[str, int] = {}
+                    if profile:
+                        for event in json.loads(Path(net.end_profiling()).read_text()):
+                            provider = event.get("args", {}).get("provider")
+                            if provider:
+                                provider_us[provider] = provider_us.get(
+                                    provider, 0
+                                ) + event.get("dur", 0)
                 diff = np.abs(result.astype(np.float32) - reference)
                 print(
                     json.dumps(
                         dict(
                             model=name,
                             requested=backend,
+                            provider_node_us=provider_us,
                             providers=net.get_providers(),
                             threads=threads(),
                             first=round(first, 3),
@@ -254,6 +356,7 @@ def start_review(source, decoded, a):
             and not (a.reasons or a.strict_review or a.processing == "expert")
         )
         or available() < 4000
+        or pressure()
         or os.getenv("PHOTO_OVERLAP") == "0"
     ):
         return None
@@ -264,3 +367,37 @@ def start_review(source, decoded, a):
     task = executor.submit(localvision.advise, sample, result, report)
     executor.shutdown(wait=False)
     return task, report
+
+
+def thread_limit():
+    """Share available cores with local review and sibling pilot workers."""
+    count = threads()
+    return min(
+        count,
+        max(
+            1,
+            (os.cpu_count() or 2)
+            // max(1, int(os.environ.get("PHOTO_PROCESSES", "1"))),
+        ),
+    )
+
+
+def ordered(jobs):
+    """Stable groups for batches with different per-photo processing options."""
+    groups: OrderedDict[tuple, list] = OrderedDict()
+    for job in jobs:
+        options = job[2]
+        key = tuple(
+            str(options.get(k))
+            for k in (
+                "mode",
+                "thorough",
+                "colorize",
+                "color_model",
+                "scale",
+                "reviewer",
+            )
+        )
+        groups.setdefault(key, []).append(job)
+    for group in groups.values():
+        yield from group

@@ -242,6 +242,12 @@ def group(command, args):
 def main():
     try:
         return dispatch()
+    except KeyboardInterrupt:
+        print(
+            "Stopped. Completed JPEGs retained. Use --resume only with private receipts.",
+            file=sys.stderr,
+        )
+        return 130
     except ReviewRequired as exc:
         print(
             json.dumps(review.compact(exc.report)) if "--compact" in sys.argv else exc,
@@ -268,7 +274,9 @@ def dispatch():
             nargs="+",
             choices=["ddcolor", "artistic", "color", "deoldify", "naf", "scratch"],
         )
-        return workers.tune(p.parse_args(argv).models)
+        p.add_argument("--profile", action="store_true")
+        args = p.parse_args(argv)
+        return workers.tune(args.models, args.profile)
     if cmd == "pilot":
         from . import pilot
 

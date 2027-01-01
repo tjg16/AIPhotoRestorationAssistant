@@ -1,0 +1,35 @@
+# Benchmarks and reproducibility
+
+[Manual index](../README.md#manuals) · [Gates](QUALITY_ASSURANCE.md) · [Earlier comparison](reference.md#five-photo-development-benchmark)
+
+## Public evaluation
+
+From a checkout with the developer dependencies installed, run the following commands separately. The first works offline. The second retrieves 50 small public images with curl. The third uses installed models and temporary test files. The optional LPIPS path requires a separate compatible torch, torchvision and lpips environment and may download AlexNet weights. Obtain approval first.
+
+```sh
+python -m tests.regression --baseline tests/reference.json
+python -m tests.regression --public
+python -m tests.regression --real
+python -m tests.regression --real --public --lpips
+```
+
+[The manifest](../tests/corpus.json) pins each Library of Congress file by SHA-256, search topic and catalog number. Open a record at https://www.loc.gov/item/ followed by its catalog number. See the [FSA/OWI public-domain rights statement](https://www.loc.gov/item/2017878865/). Search topics include children, soldiers, portraits, families and aircraft. They are retrieval terms, not human annotations.
+
+The synthetic test adds a date, test strip, dust and bright and dark lines to known images. It measures damage-mask precision and recall separately from the wider review screen. The repaired image is compared with the clean control using SSIM, PSNR and CIEDE2000. On the 50 fixtures, average mask precision was 87.4% and recall was 11.4%. With the extra review detector, precision was 75.4% and recall was 91.5%. The automatic mask deliberately misses many lines in complex areas. The broader screen is for inspection only. These figures describe this artificial pattern and the basic mask, not the full restoration rate on historic prints.
+
+Real mode starts with a grayscale copy of each source. It compares the restored JPEG to the original, checks input integrity, and measures detected landmark movement relative to face width. Grayscale sources offer no ground truth for inferred hues. Use public color fixtures for that purpose. The basic synthetic test does not run trained models. Baselines must have the same keys and mode. Save an authorized benchmark JSON outside the image directory if comparing another revision with --baseline. Never commit a private run.
+
+## Local timing protocol
+
+Use matching originals, model revisions, settings, guide coordinates and reviewer. Compare one process per version in alternating order when possible. Report initialization, median, 95th percentile, memory, swap, holds and failures. Keep human review and final file writes separate. Warm model caches, concurrent applications and temperature can affect individual timings. Tiny differences from a single pass are inconclusive.
+
+### Release 1.10.0 on Apple M4, 24 GB
+
+Five privately held originals were processed in one process per version using Local Intelligent, Thorough, Vivid, per-image guides, all four color candidates, the installed scratch detector and Qwen. Both versions used previously installed models. The final run had compiled model cache available. Time includes rendering, validation, JPEG decoding and comparison, excluding human inspection and final writes.
+
+| Seconds | A | B | C | D | E | Total | Median | P95 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1.9.0 retest | 37.43 | 40.56 | 28.49 | 51.14 | 37.23 | 195.1 | 37.43 | 49.02 |
+| 1.10.0 | 31.77 | 27.83 | 33.66 | 59.63 | 33.52 | 186.6 | 33.52 | 54.44 |
+
+The total fell 4.3%. Two photos were slower and process peak memory rose from 7035 to 8002 MiB. Four JPEGs decoded to identical RGB values. Eight pixels changed on the fifth, by at most two levels per channel. All five requested review, all were reviewed and none failed. No family photographs or names are included here. An experimental split of normal inference work between CPU and GPU took 227.9 seconds and was discarded. The shipped implementation uses CPU cross-checks. This small comparison does not establish a universal speedup.

@@ -81,17 +81,30 @@ def apply(rgb, guide, cache=None, stages=None):
             return output.copy()
     x0, y0, x1, y1 = bounds
     for a, b, weight, blur, points in regions:
-        mask = np.zeros((h, w), np.uint8)
-        if len(points) == 4:
-            cv.ellipse(mask, tuple(points[:2]), tuple(points[2:]), 0, 0, 360, 255, -1)
-        else:
-            cv.fillPoly(mask, [np.array(points, np.int32).reshape(-1, 2)], 255)
-        x, y, r, t = cv.boundingRect(mask)
-        pad = blur * 4
-        sl = np.s_[max(0, y - pad) : y + t + pad, max(0, x - pad) : x + r + pad]
-        if x + r + pad <= x0 or y + t + pad <= y0 or x - pad >= x1 or y - pad >= y1:
+        lft, top, right, bottom = changed_area([], [[a, b, weight, blur, points]], w, h)
+        if right <= x0 or bottom <= y0 or lft >= x1 or top >= y1:
             continue
-        m = cv.GaussianBlur(mask[sl].astype(np.float32), (0, 0), blur) * (weight / 255)
+        sl = np.s_[top:bottom, lft:right]
+        mask = np.zeros((bottom - top, right - lft), np.float32)
+        if len(points) == 4:
+            cv.ellipse(
+                mask,
+                (points[0] - lft, points[1] - top),
+                tuple(points[2:]),
+                0,
+                0,
+                360,
+                255,
+                -1,
+            )
+        else:
+            cv.fillPoly(
+                mask,
+                [np.array(points, np.int32).reshape(-1, 2)],
+                255,
+                offset=(-lft, -top),
+            )
+        m = cv.GaussianBlur(mask, (0, 0), blur) * (weight / 255)
         ab[sl] += m[:, :, None] * (np.array([a, b], np.float32) - ab[sl])
     ab[:] *= np.minimum(1, np.minimum(l / 15, (100 - l) / 12)).clip(0, 1)[:, :, None]
     if previous:

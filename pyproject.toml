@@ -33,3 +33,12 @@ packages = ["photorestoration"]
 
 [tool.setuptools.package-data]
 photorestoration = ["subjects.swift", "ai-photo-restoration-assistant/references/*.md", "ai-photo-restoration-assistant/SKILL.md", "ai-photo-restoration-assistant/agents/openai.yaml"]
+
+[tool.ruff.lint]
+select = ["E9", "F"]
+
+[tool.mypy]
+follow_imports = "skip"
+ignore_missing_imports = true
+check_untyped_defs = true
+files = ["photorestoration/runtime.py", "photorestoration/quality.py", "photorestoration/workers.py", "photorestoration/tiles.py"]

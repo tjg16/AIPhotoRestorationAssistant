@@ -3,7 +3,7 @@ name: ai-photo-restoration-assistant
 description: Restore faded, scratched, torn, noisy or blurry photographs and family scans on the local computer with automatic damage analysis, reference-guided face checks and ranked local treatments. Use for faithful historical photo repair, portrait enhancement, photo colorization, enlargement and print preparation. Deliver one high-quality JPEG per source.
 license: MIT
 metadata:
-  version: "1.9.0"
+  version: "1.10.0"
 ---
 
 # AI Photo Restoration Assistant
@@ -56,7 +56,11 @@ For flagged work, inspect enlarged crops as well as the whole image. Check faces
 
 For confirmed colors, uneven clothing, severe fading or heavy dust, use the [single-photo color guide](references/color-guide.md). Trace the relevant area on the actual scan. Treat guesses as estimates and never copy coordinates or colors to unrelated photographs. Recheck the affected area at high magnification. Keep guides and comparisons in memory.
 
-## Speed and quality in 1.9.0
+## Speed and quality in 1.10.0
+
+Run a representative no-write pilot before large batches. Check stage timings, memory, swap, CPU fallback, review status and decoded JPEG error. Use `photo-restore tune naf --profile` to diagnose provider execution on generated data. Compiled models are cached outside the collection. Under memory pressure use one worker and turn off overlap. Keep CPU verification active. Use Python cancel events at stop requests and --resume from the start for authorized private restartable jobs.
+
+Inspect flagged chroma rectangles, possible clothing discontinuity, facial spill, confirmed color drift, residual streaks and newly clipped tones. Compare the original before tracing a line. Preserve text, true seams and instrument strings. Do not approve uncertain generated faces or claim a cosmetic improvement merely from faster execution. See the [manuals](https://github.com/tjg16/AIPhotoRestorationAssistant#manuals).
 
 Keep the full model comparison for quality-sensitive work. Use one persistent local process for a batch. Leave automatic CPU and memory management, Apple silicon deblurring acceleration and prefetch enabled unless diagnostics show trouble. Use `photo-restore tune naf color` on installed weights for synthetic CPU and Core ML timing. Use `--color-model adaptive` only for an explicitly chosen speed tradeoff after a pilot. Keep full-resolution checks and all required reviews.
 

@@ -158,6 +158,8 @@ def endpoint(key):
     weights = [verified(ROOT / url.split("/")[-1], sha) for url, sha in artifacts(key)]
     folder = tempfile.TemporaryDirectory(prefix="photo-", dir="/tmp")
     address = folder.name + "/v.sock"
+    from .workers import thread_limit
+
     args = [
         ROOT / "b13885" / "llama-server",
         "--host",
@@ -171,7 +173,7 @@ def endpoint(key):
         "-c",
         "4096",
         "-t",
-        "4",
+        str(min(4, thread_limit())),
         "-m",
         weights[0],
         "--mmproj",

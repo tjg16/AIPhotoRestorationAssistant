@@ -1,0 +1,23 @@
+{
+  "real": false,
+  "cases": {
+    "camera.png": {
+      "screen_recall": 0.744807,
+      "screen_precision": 1.0,
+      "precision": 1.0,
+      "recall": 0.124629,
+      "ssim": 0.992197,
+      "psnr": 29.426113,
+      "delta00": 0.124684
+    },
+    "migrant-mother.jpg": {
+      "screen_recall": 0.997466,
+      "screen_precision": 0.375517,
+      "precision": 0.976744,
+      "recall": 0.070946,
+      "ssim": 0.994402,
+      "psnr": 31.550445,
+      "delta00": 0.080455
+    }
+  }
+}

@@ -8,7 +8,11 @@ from . import engine, review, conservation, archive
 
 
 def trial(job):
-    index, path, flags, baselines = job
+    import os
+
+    index, path, flags, baselines, processes = job
+    if processes > 1:
+        os.environ["PHOTO_PROCESSES"] = str(processes)
     try:
         opts = engine.parser.parse_args([str(path), *flags])
         opts.trial = True
@@ -54,6 +58,8 @@ def trial(job):
             after=stages["after"],
             baselines=results,
             reviewer=stages.get("reviewer"),
+            timings=stages.get("timings", {}),
+            jpeg_mae=stages.get("jpeg_mae"),
             residual_pixels=stages.get("residual_mask_pixels"),
         )
     except (Exception, SystemExit) as exc:
@@ -89,7 +95,14 @@ def run(argv):
         p.error("Select --no-colorize or --colorize --color-strength VALUE")
     if opts.colorize and opts.color_strength is None:
         p.error("Select color strength")
-    jobs = [(i, f, flags, args.baseline) for i, f in enumerate(args.photos, 1)]
+    from .workers import pressure
+
+    requested = args.workers
+    if requested == 2 and pressure():
+        args.workers = 1
+    jobs = [
+        (i, f, flags, args.baseline, args.workers) for i, f in enumerate(args.photos, 1)
+    ]
     start = time.monotonic()
     swap = archive.swap()
     if args.workers == 2:
@@ -108,6 +121,7 @@ def run(argv):
         failed=errors,
         held=sum(bool(r.get("held")) for r in rows),
         workers=args.workers,
+        requested_workers=requested,
         resources=archive.resources(start, swap),
         saved=0,
     )

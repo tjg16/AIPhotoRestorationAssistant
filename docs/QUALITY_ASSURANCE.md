@@ -1,0 +1,18 @@
+# Quality assurance
+
+[Manual index](../README.md#manuals) · [Regression protocol](BENCHMARKS.md)
+
+## Per-photo safeguards
+
+Hard failures block output for invalid configuration, failed source verification, unsafe final face comparison, invalid JPEG, excessive decoded error or a destination collision. The JPEG comparison scans 256-row bands against the exact pre-encode image and records mean absolute error and peak channel error. Mean error over 2 on the 0 to 255 scale fails.
+
+The Thorough screen compares edges, relative facial chroma, rectangular chroma boundaries and approximate clothing regions. New highlight or shadow clipping above 3.5 percentage points raises review. Fine line alerts can also indicate genuine objects. A strong match cannot establish historical accuracy or identity. Manual review should inspect missed faces and the highest-risk crops.
+
+## Release gates
+
+1. Run portable tests, formatting, static analysis, packaging and dependency checks. Test cancellation, CPU fallback, immutable inputs, stale receipts and single-file publication.
+2. Compare the two public fixtures against the committed synthetic baseline. Block on a structural similarity loss over 0.02, PSNR loss over 1 dB, mean CIEDE2000 increase over 2, or precision or recall loss over 0.05. Investigate changes before establishing a new baseline.
+3. On authorized real-model runs, compare like for like. Optional paired gates include an additional missed detection, normalized landmark movement above baseline by 0.03 and LPIPS increase over 0.03. Missing measurements require inspection. Do not count unmeasured faces as successes.
+4. Inspect before-and-after crops and report clipping, artifacts and disagreement. Record setup, median time, tail latency, memory, failure rate and holds. Stop publication for material unexplained regressions.
+
+Thresholds are project screening choices. Use a calibrated capture workflow for preservation claims. A single high average score can conceal a small but significant defect.

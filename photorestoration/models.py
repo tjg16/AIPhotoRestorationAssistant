@@ -1,6 +1,7 @@
 """Offline inference. Model locations and SHA-256 values for reproducible setup."""
 
 from pathlib import Path
+from . import runtime
 from contextvars import ContextVar
 
 audit = ContextVar("model_audit", default=None)
@@ -111,11 +112,14 @@ def session(name):
     return workers.session(name, sys.modules[__name__])
 
 
-def open_session(name, *, cpu_only=False):
+def open_session(name, *, cpu_only=False, profile=None):
     opt = ort.SessionOptions()
-    from .workers import threads
+    if profile:
+        opt.enable_profiling = True
+        opt.profile_file_prefix = str(Path(profile) / "probe")
+    from .workers import thread_limit
 
-    opt.intra_op_num_threads = threads()
+    opt.intra_op_num_threads = thread_limit()
     opt.add_session_config_entry("session.intra_op.allow_spinning", "0")
     opt.enable_cpu_mem_arena = False
     import sys
@@ -163,7 +167,11 @@ def open_session(name, *, cpu_only=False):
                 providers=[
                     (
                         "CoreMLExecutionProvider",
-                        {"MLComputeUnits": "CPUAndGPU", "ModelFormat": "MLProgram"},
+                        {
+                            "MLComputeUnits": "CPUAndGPU",
+                            "ModelFormat": "MLProgram",
+                            **runtime.compiled(name, MODELS[name][1], ort.__version__),
+                        },
                     ),
                     "CPUExecutionProvider",
                 ],
@@ -356,6 +364,7 @@ def enlarge(rgb, factor):
     result = np.empty((h * factor, w * factor, 3), np.uint8)
     for y in range(0, h, step):
         for x in range(0, w, step):
+            runtime.checkpoint()
             tile = source[y : y + 128, x : x + 128]
             pred = net.run(None, {"image": tensor(tile)})[0][0].transpose(1, 2, 0)
             size = (128 * factor,) * 2

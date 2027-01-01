@@ -215,7 +215,20 @@ def compare(rgb, rows, model, report=None):
     scale = np.float32([w / rgb.shape[1], h / rgb.shape[0]] * 2)
     boxes = [np.asarray(row[:4]) * scale for row in rows]
     face = masks_for_faces((h, w), boxes)
-    regions = subjects(small)
+    from . import workers, runtime
+    from concurrent.futures import ThreadPoolExecutor
+
+    pending = None
+    if (
+        model == "auto"
+        and sys.platform == "darwin"
+        and os.getenv("PHOTO_OVERLAP") != "0"
+        and not workers.pressure()
+    ):
+        pool = ThreadPoolExecutor(max_workers=1)
+        pending = pool.submit(subjects, small)
+        pool.shutdown(wait=False)
+    regions = [] if pending else subjects(small)
     regions.extend(masks_for_faces((h, w), [r]) for r in boxes[:12])
     names = (
         [model]
@@ -230,7 +243,8 @@ def compare(rgb, rows, model, report=None):
         raise ValueError("Install a local color model before rendering")
     trials = []
     for name in names:
-        inferred = lab(models.colorize(small, name))
+        with runtime.phase("infer_" + name):
+            inferred = lab(models.colorize(small, name))
         penalty, score, metrics = inspect(inferred, face)
         assess.log("Color candidate", name, "penalty", round(score, 4))
         trials.append((score, name, inferred[:, :, 1:].copy(), penalty))
@@ -270,6 +284,8 @@ def compare(rgb, rows, model, report=None):
         report["color_models"] = [item[1] for item in trials]
         report["selected_color"] = name
         report["subject_disagreement"] = False
+    if pending:
+        regions = pending.result() + regions
     switches = 0
     for region in regions:
         if region.sum() < 48:
@@ -299,6 +315,7 @@ def compare(rgb, rows, model, report=None):
         weights = np.zeros((h, w), np.float32)
         for y0, y1 in [(0, int(h * 0.64)), (int(h * 0.36), h)]:
             for x0, x1 in [(0, int(w * 0.64)), (int(w * 0.36), w)]:
+                runtime.checkpoint()
                 tile = rgb[
                     round(y0 * H / h) : round(y1 * H / h),
                     round(x0 * W / w) : round(x1 * W / w),

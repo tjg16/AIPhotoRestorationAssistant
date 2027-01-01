@@ -3,6 +3,7 @@
 import cv2 as cv
 import numpy as np
 from . import models
+from .tiles import deblur as deblur
 from .assess import gray, small, Ranking, log
 from .models import pixels
 
@@ -133,49 +134,6 @@ def balance(a, stain, force, subdued=False):
     return out
 
 
-def deblur(a):
-    net = models.session("naf")
-    accelerated = "CoreMLExecutionProvider" in net.get_providers()
-    cpu = None
-    y = gray(a)
-    h, w = y.shape
-    pad = 48
-    step = 384 - 2 * pad
-    src = cv.copyMakeBorder(y, pad, pad + step, pad, pad + step, cv.BORDER_REFLECT)
-    dst = a.copy()
-    for t in range(0, h, step):
-        for l in range(0, w, step):
-            tile = src[t : t + 384, l : l + 384]
-            x = np.repeat(tile[None, None], 3, axis=1).astype("float32") / 255
-            try:
-                pred = net.run(None, {"input": x})[0][0].mean(0) * 255
-                if accelerated and (not np.isfinite(pred).all() or (t == 0 and l == 0)):
-                    cpu = models.open_session("naf", cpu_only=True)
-                    baseline = cpu.run(None, {"input": x})[0][0].mean(0) * 255
-                    if (
-                        not np.isfinite(pred).all()
-                        or np.max(np.abs(baseline - pred)) > 0.25
-                    ):
-                        raise ValueError("Accelerator failed tile agreement check")
-                    pred = baseline
-                    if models.audit.get() is not None:
-                        models.audit.get()["naf_cpu_check"] = True
-            except Exception:
-                if not accelerated:
-                    raise
-                net = cpu or models.open_session("naf", cpu_only=True)
-                accelerated = False
-                if models.audit.get() is not None:
-                    models.audit.get()["naf_cpu_fallback"] = True
-                pred = net.run(None, {"input": x})[0][0].mean(0) * 255
-            target = dst[t : t + step, l : l + step]
-            delta = np.clip(pred - tile, -30, 30)[
-                pad : pad + target.shape[0], pad : pad + target.shape[1]
-            ]
-            target[:] = pixels(target + 0.65 * delta[:, :, None])
-    return dst
-
-
 def tone(a, strong, noise):
     ycc = cv.cvtColor(a, cv.COLOR_RGB2YCrCb)
     y = ycc[:, :, 0].copy()
@@ -242,7 +200,25 @@ def restore(a, opt, guard):
         if opt.stages["residual_mask_pixels"] > max(
             20, 0.3 * opt.stages["automatic_mask_pixels"]
         ):
-            opt.reasons.append("residual damage")
+            residual = cv.bitwise_and(check, mask)
+            if cv.countNonZero(residual) < 0.005 * mask.size:
+                retry = conservation.repair(
+                    a,
+                    retouch.mend(a, residual),
+                    residual,
+                    opt,
+                    "residual second pass",
+                    automatic=True,
+                )
+                left = cv.countNonZero(
+                    cv.bitwise_and(damage(retry, guard.all_rows), mask)
+                )
+                if left < opt.stages["residual_mask_pixels"]:
+                    a = retry
+                    opt.stages["residual_mask_pixels"] = int(left)
+                    opt.stages["second_pass_accepted"] = True
+            if opt.stages["residual_mask_pixels"] > 20:
+                opt.reasons.append("residual damage")
     if opt.balance == "on" or (
         opt.balance == "auto" and (not subdued or 0.0001 < stain.mean() < 0.055)
     ):
@@ -274,12 +250,14 @@ def restore(a, opt, guard):
             a = balanced
     ranking = Ranking(a, guard)
     ranking.offer("conservative", a)
-    normal = tone(balanced, False, noise)
+    from .quality import protect_tones
+
+    normal = protect_tones(tone(balanced, False, noise), balanced)
     ranking.offer("faithful", normal, 1)
     if opt.thorough or opt.mode == "enhanced" or contrast < 155:
         ranking.offer(
             "local contrast",
-            tone(balanced, True, noise),
+            protect_tones(tone(balanced, True, noise), balanced),
             2 if opt.mode == "enhanced" else 0,
         )
     opt.stages["deblur"] = "disabled" if opt.deblur == "off" else "not indicated"
@@ -290,7 +268,9 @@ def restore(a, opt, guard):
         and min(a.shape[:2]) >= 128
     ):
         opt.stages["deblur"] = "evaluated"
-        ranking.offer("NAFNet", deblur(normal), 2 if opt.deblur == "on" else 0.4)
+        ranking.offer(
+            "NAFNet", deblur(normal, guard.all_rows), 2 if opt.deblur == "on" else 0.4
+        )
     if ranking.winner is None and guard.all_rows and hasattr(guard, "original"):
         for amount in (0.55, 1):
             ranking.offer(

@@ -3,7 +3,7 @@
 **Restore family photographs locally. Keep the original and get one high-quality JPG per finished photo.**
 
 [![Portable tests](https://github.com/tjg16/AIPhotoRestorationAssistant/actions/workflows/test.yml/badge.svg)](https://github.com/tjg16/AIPhotoRestorationAssistant/actions/workflows/test.yml)
-[Release v1.9.0](https://github.com/tjg16/AIPhotoRestorationAssistant/releases/tag/v1.9.0) · [Changelog](CHANGELOG.md) · [Technical reference](docs/reference.md) · [Agent skill](photorestoration/ai-photo-restoration-assistant/SKILL.md) · [MIT license](LICENSE)
+[Release v1.10.0](https://github.com/tjg16/AIPhotoRestorationAssistant/releases/tag/v1.10.0) · [Changelog](CHANGELOG.md) · [Technical reference](docs/reference.md) · [Agent skill](photorestoration/ai-photo-restoration-assistant/SKILL.md) · [MIT license](LICENSE)
 
 Use the assistant to repair a damaged print, prepare a family album for sharing, or create a viewing copy for a genealogy project. It compares treatments in memory, checks faces and fine detail, and can hold difficult photos for review. Colorization is optional. You can use a terminal, Python, or an AI agent.
 
@@ -15,7 +15,7 @@ Use the assistant to repair a damaged print, prepare a family album for sharing,
 
 ## Contents
 
-[Quick start](#quick-start) · [Review choices](#review-choices) · [Features and uses](#features-and-uses) · [Examples](#before-and-after-examples) · [Workflow](#restoration-workflow) · [Quality checks](#quality-checks) · [Standards](#standards-and-preservation) · [Models](#model-comparison) · [Hardware and speed](#hardware-and-speed) · [Agent integrations](#agent-integrations) · [FAQ](#faq)
+[Quick start](#quick-start) · [Review choices](#review-choices) · [Features and uses](#features-and-uses) · [Examples](#before-and-after-examples) · [Workflow](#restoration-workflow) · [Quality checks](#quality-checks) · [Standards](#standards-and-preservation) · [Models](#model-comparison) · [Hardware and speed](#hardware-and-speed) · [Agent integrations](#agent-integrations) · [Manuals](#manuals) · [FAQ](#faq)
 
 ## Quick start
 
@@ -195,7 +195,9 @@ The [offline advisor guide](docs/reference.md#offline-vision-advisors-on-apple-s
 
 Allow about **0.8 GB** for standard weights, plus the Python environment and outputs. The three optional full color models add about 2.8 GB. The optional Qwen advisor and projector add about 2.8 GB plus the runtime. Use [preflight](docs/reference.md#guided-review) for the exact models you intend to download.
 
-On one M4 Mac with 24 GB RAM, five guided photos took **3 min 10 sec** in v1.9.0 versus **4 min 43 sec** in v1.8.0. That is 33% less elapsed time, excluding manual review and final writes. Four decoded results matched exactly. One differed by an average of 0.042 per channel on a 0–255 scale. This small trial is a planning example. [Benchmark conditions and tuning](docs/reference.md#performance-in-190)
+**Version 1.10.0 on an M4 Mac with 24 GB.** The same five guided restorations took 186.6 seconds versus 195.1 seconds on 1.9.0, 4.3% less elapsed time. Two individual photos were slower. Peak process memory rose by about 967 MiB. Four results matched pixel for pixel and the fifth differed in eight pixels. This warm-cache comparison excludes manual review and final writes. See [benchmark details](docs/BENCHMARKS.md) for conditions and limitations.
+
+The new release reuses CPU verification sessions, caches compiled Core ML models and checks selected tiles for drift. It measures JPEG error, flags possible color blocks, uneven facial and clothing color, lost highlights and residual streaks. The broader line detector only requests inspection. Automatic retries stay inside selected damage.
 
 ## Agent integrations
 
@@ -205,6 +207,16 @@ On one M4 Mac with 24 GB RAM, five guided photos took **3 min 10 sec** in v1.9.0
 | [Python](docs/reference.md#python-api) | Call `restore` from a local application. Use [ReviewSession](docs/reference.md#resuming-and-reviewing-safely) for in-memory revisions and individual approvals. |
 | [Model Context Protocol](docs/reference.md#mcp-server) | Start `photo-restore-mcp` with a dedicated access root. Restrict the client to the intended photo folder. |
 | [AI Genealogy Research Assistant](docs/reference.md#ai-genealogy-research-assistant) | Verify privacy and rights first. The bridge returns paths, checksums and derivative status. It leaves family trees and source evidence untouched. |
+
+## Manuals
+
+| Task | Guides |
+|---|---|
+| Restore a scan | [Restoration](docs/RESTORATION.md) · [Colorization](docs/COLORIZATION.md) · [Command reference](docs/reference.md) |
+| Protect family history | [Preservation](docs/ARCHIVAL_STANDARDS.md) · [Privacy](docs/PRIVACY.md) |
+| Configure a computer | [Performance](docs/PERFORMANCE.md) · [Models](docs/MODEL_REFERENCE.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) |
+| Check results | [Quality assurance](docs/QUALITY_ASSURANCE.md) · [Benchmarks](docs/BENCHMARKS.md) |
+| Integrate or contribute | [Agent integration](docs/AGENT_INTEGRATION.md) · [Architecture](docs/ARCHITECTURE.md) · [Contributing](docs/CONTRIBUTING.md) |
 
 ## FAQ
 

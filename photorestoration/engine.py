@@ -5,7 +5,7 @@ from PIL import Image, ImageOps, ImageCms
 import pillow_heif
 import cv2 as cv
 import numpy as np
-from . import models, assess, enhance, film, finish, scene, retouch, review
+from . import runtime, models, assess, enhance, film, finish, scene, retouch, review
 
 p = argparse.ArgumentParser(description="One local JPEG per photo. No overwrite.")
 p.add_argument("source", type=Path)
@@ -257,10 +257,14 @@ def run(a, region=None):
             raise ValueError("Use --region with an individual output path")
         region = a.region
     token = models.audit.set(a.stages)
+    cancel_token = runtime.cancel.set(getattr(a, "cancel", None))
     try:
-        return execute(a, region)
+        runtime.checkpoint()
+        with runtime.thread_budget(), runtime.phase("total"):
+            return execute(a, region)
     finally:
         models.audit.reset(token)
+        runtime.cancel.reset(cancel_token)
 
 
 def execute(a, region):
@@ -398,6 +402,8 @@ def render(a, region=None):
     from . import workers
 
     cache_key = workers.retry_key(a, region)
+    if cache_key is None and getattr(a, "session", None) is not None:
+        a.session.base = None
     if cache_key is not None and a.session.base is not None:
         import copy
 
@@ -408,6 +414,7 @@ def render(a, region=None):
             and os.getenv("PHOTO_CACHE") != "0"
         ):
             stages, a.reasons, a.advisories = copy.deepcopy(report)
+            stages.pop("timings", None)
             a.stages.update(stages)
             a.stages["reused_restoration"] = True
             return finalize(a, region, dest, profile, *state, fields)
@@ -565,15 +572,18 @@ def render(a, region=None):
     a.stages["before"] = conservation.measure(source)
     rgb = source if rgb is original else geometry(rgb)
     guard = None
+    kind = None
     protected = None
     if a.mode != "archival" or a.analyze:
-        guard = assess.Guard(source, a.reference)
+        with runtime.phase("faces"):
+            guard = assess.Guard(source, a.reference)
         if a.face_index and any(i < 1 or i > len(guard.rows) for i in a.face_index):
             raise ValueError("Face index outside detected range")
         if a.analyze:
             assess.log("Face boxes", [r[:4].astype(int).tolist() for r in guard.rows])
         a.stages["ocr"] = "off" if a.ocr == "off" else "ran"
-        protected = film.text_mask(source, a.ocr)
+        with runtime.phase("text"):
+            protected = film.text_mask(source, a.ocr)
         if marks is not None:
             selected = geometry(cv.cvtColor(marks, cv.COLOR_GRAY2RGB))[:, :, 0] > 127
             if a.rotate:
@@ -629,7 +639,8 @@ def render(a, region=None):
             rgb, count = conservation.recover(rgb, protected)
             a.stages["recovered_detail_pixels"] = count
         if a.thorough and not a.analyze:
-            rgb = inspection.surface(rgb, guard.all_rows, protected, a)
+            with runtime.phase("surface"):
+                rgb = inspection.surface(rgb, guard.all_rows, protected, a)
         assess.log("Print type estimate", kind)
         if not a.no_auto_repair and (
             a.scratch_detector == "on"
@@ -639,9 +650,10 @@ def render(a, region=None):
                 and models.filename("scratch").is_file()
             )
         ):
-            extra = retouch.scratch_mask(
-                rgb, guard.all_rows, protected, a.reasons, a.advisories
-            )
+            with runtime.phase("scratch"):
+                extra = retouch.scratch_mask(
+                    rgb, guard.all_rows, protected, a.reasons, a.advisories
+                )
             a.stages["scratch"] = int(cv.countNonZero(extra))
             if extra.any() and not a.analyze:
                 rgb = conservation.repair(
@@ -652,10 +664,181 @@ def render(a, region=None):
                     "learned scratch",
                     automatic=True,
                 )
-        rgb = enhance.restore(rgb, a, guard)
+        with runtime.phase("restoration"):
+            rgb = enhance.restore(rgb, a, guard)
         if a.analyze:
             review.finish(a, region)
             return
+    with runtime.phase("color"):
+        rgb, hints = color_stage(a, kind, rgb, guard, profile)
+    fields = None
+    if cache_key is not None:
+        workers.remember_base(a, cache_key, source, rgb, protected, guard, mono, hints)
+        if a.session.base is not None:
+            fields = a.session.base[-1]
+    return finalize(
+        a, region, dest, profile, source, rgb, protected, guard, mono, hints, fields
+    )
+
+
+def finalize(
+    a, region, dest, profile, source, rgb, protected, guard, mono, hints, fields
+):
+    from . import archive, conservation, inspection, guided
+
+    if a.color_guide:
+        import json as guide_json
+
+        if not a.colorize or not a.stages["inference"]:
+            raise ValueError("Regional guide requires inferred color")
+        plan = guide_json.loads(a.color_guide)
+        with runtime.phase("guided"):
+            rgb = guided.apply(rgb, plan, fields, a.stages)
+        a.reasons.append("guided color review")
+    if a.tint:
+        rgb = film.palette(rgb, a.tint)
+    if protected is not None and protected.any():
+        rgb = rgb.copy()
+        if a.stages["inference"]:
+            detail_source = source
+            if a.color_guide and plan.get("dust"):
+                detail_source = cv.cvtColor(
+                    guided.clean_dust(cv.cvtColor(source, cv.COLOR_RGB2GRAY)),
+                    cv.COLOR_GRAY2RGB,
+                )
+            rgb = guided.detail(detail_source, rgb, protected / 255)
+            protected = np.zeros_like(protected)
+            for l, t, r, b in a.protect or []:
+                protected[t:b, l:r] = 255
+        rgb[protected > 0] = source[protected > 0]
+    if a.scale > 1:
+        scaled = models.enlarge(rgb, a.scale)
+        if protected is not None and protected.any():
+            keep = (
+                cv.resize(
+                    protected, scaled.shape[1::-1], interpolation=cv.INTER_NEAREST
+                )
+                > 0
+            )
+            scaled[keep] = cv.resize(
+                source, scaled.shape[1::-1], interpolation=cv.INTER_LANCZOS4
+            )[keep]
+        rgb = scaled
+    if a.bw or (mono and not a.colorize):
+        rgb = cv.cvtColor(rgb, cv.COLOR_RGB2GRAY)
+    with runtime.phase("encode_and_check"):
+        buf, decoded = encode_stage(a, source, rgb, guard, profile)
+    from . import workers
+
+    a.review_task = None
+    if guard is not None and (not a.preview or a.focus_preview):
+        a.review_task = workers.start_review(source, decoded, a)
+    if a.colorize:
+        flags = scene.audit(
+            decoded,
+            [
+                np.asarray(row[:4]) * decoded.shape[1] / source.shape[1]
+                for row in guard.all_rows
+            ],
+            a.stages,
+        )
+        for flag in flags:
+            if (
+                flag == "bleed"
+                and a.stages.get("unaligned_spill", 1) < 0.006
+                and not a.stages.get("face_spill", True)
+            ):
+                a.advisories.append("color edge aligned with detail")
+            else:
+                a.reasons.append("color " + flag)
+    if hints:
+        drift = []
+        for x, y, r, red, green, blue in hints:
+            u = min(decoded.shape[1] - 1, round(x * decoded.shape[1] / source.shape[1]))
+            v = min(decoded.shape[0] - 1, round(y * decoded.shape[0] / source.shape[0]))
+            patch = decoded[max(0, v - 1) : v + 2, max(0, u - 1) : u + 2]
+            target = scene.lab(np.uint8([[[red, green, blue]]]))[0, 0, 1:]
+            difference = np.median(scene.lab(patch)[:, :, 1:], axis=(0, 1)) - target
+            drift.append(round(float(np.linalg.norm(difference)), 2))
+        a.stages["seed_chroma_difference"] = drift
+        labels = a.stages.get("palette_evidence", [])
+        if labels and any(
+            label in ("documented", "reported") and value > 10
+            for label, value in zip(labels, drift[-len(labels) :])
+        ):
+            a.reasons.append("confirmed color drift")
+        if max(drift) > 20:
+            a.reasons.append("color hint mismatch")
+    a.stages["after"] = conservation.measure(decoded)
+    if guard is not None and (not a.preview or a.focus_preview):
+        with runtime.phase("inspection"):
+            inspection.paired(source, decoded, guard.all_rows, a)
+    a.stages["jpeg_verified"] = True
+    if (
+        a.stages["after"]["clipped"]
+        > a.stages["before"]["clipped"] + runtime.Policy.clip
+    ):
+        a.reasons.append("increased clipping")
+    if archive.identity(a, region) != a.job:
+        raise ValueError("Source or settings changed during processing")
+    try:
+        review.finish(a, region)
+    except review.ReviewRequired as exc:
+        if a.window:
+            from .desk import decide
+
+            if decide(source, decoded, a.review_report):
+                a.visual_reviewed = True
+                review.finish(a, region)
+                if a.receipt:
+                    buf = io.BytesIO(archive.mark_reviewed(buf.getvalue()))
+                return publish(a, region, buf, dest)
+        if getattr(a, "session", None) is not None:
+            a.session.remember(a, region, dest, buf)
+            raise review.ReviewRequired(a.review_report) from None
+        raise exc
+    if getattr(a, "trial", False):
+        return
+    if a.focus_preview:
+        from .desk import pair
+
+        preview = pair(source, decoded, a.stages.get("focus"))
+        buf = io.BytesIO()
+        preview.save(buf, "JPEG", quality=90)
+    if a.preview:
+        print(base64.b64encode(buf.getvalue()).decode())
+    else:
+        return publish(a, region, buf, dest)
+
+
+def publish(a, region, buf, dest):
+    from . import archive
+    import hashlib
+
+    # Link only the completely written file, refusing collisions atomically.
+    with tempfile.NamedTemporaryFile(dir=dest.parent, delete=False) as tmp:
+        tmp_path = Path(tmp.name)
+    try:
+        with tmp_path.open("wb") as tmp:
+            tmp.write(buf.getbuffer())
+            tmp.flush()
+            os.fsync(tmp.fileno())
+        if archive.digest(tmp_path) != hashlib.sha256(buf.getbuffer()).hexdigest():
+            raise ValueError("Write verification failed")
+        if archive.identity(a, region) != a.job:
+            raise ValueError("Source changed before commit")
+        runtime.checkpoint()
+        if getattr(a, "cancel", None) is not None and a.cancel.is_set():
+            raise runtime.CancelledError("Publication cancelled")
+        os.link(tmp_path, dest)
+    finally:
+        tmp_path.unlink(missing_ok=True)
+    return dest.resolve()
+
+
+def color_stage(a, kind, rgb, guard, profile):
+    from . import inspection
+
     a.stages["inference"] = bool(
         a.colorize and (a.raw_color or kind in ("mono", "sepia"))
     )
@@ -749,60 +932,12 @@ def render(a, region=None):
             rgb = inspection.objects(rgb, material)
             a.stages["guided_seeds"] += len(material)
             hints.extend(item[1:] for item in material)
-    fields = None
-    if cache_key is not None:
-        workers.remember_base(a, cache_key, source, rgb, protected, guard, mono, hints)
-        if a.session.base is not None:
-            fields = a.session.base[-1]
-    return finalize(
-        a, region, dest, profile, source, rgb, protected, guard, mono, hints, fields
-    )
+    return rgb, hints
 
 
-def finalize(
-    a, region, dest, profile, source, rgb, protected, guard, mono, hints, fields
-):
-    from . import archive, conservation, inspection, guided
+def encode_stage(a, source, rgb, guard, profile):
+    from . import archive, conservation, quality
 
-    if a.color_guide:
-        import json as guide_json
-
-        if not a.colorize or not a.stages["inference"]:
-            raise ValueError("Regional guide requires inferred color")
-        plan = guide_json.loads(a.color_guide)
-        rgb = guided.apply(rgb, plan, fields, a.stages)
-        a.reasons.append("guided color review")
-    if a.tint:
-        rgb = film.palette(rgb, a.tint)
-    if protected is not None and protected.any():
-        rgb = rgb.copy()
-        if a.stages["inference"]:
-            detail_source = source
-            if a.color_guide and plan.get("dust"):
-                detail_source = cv.cvtColor(
-                    guided.clean_dust(cv.cvtColor(source, cv.COLOR_RGB2GRAY)),
-                    cv.COLOR_GRAY2RGB,
-                )
-            rgb = guided.detail(detail_source, rgb, protected / 255)
-            protected = np.zeros_like(protected)
-            for l, t, r, b in a.protect or []:
-                protected[t:b, l:r] = 255
-        rgb[protected > 0] = source[protected > 0]
-    if a.scale > 1:
-        scaled = models.enlarge(rgb, a.scale)
-        if protected is not None and protected.any():
-            keep = (
-                cv.resize(
-                    protected, scaled.shape[1::-1], interpolation=cv.INTER_NEAREST
-                )
-                > 0
-            )
-            scaled[keep] = cv.resize(
-                source, scaled.shape[1::-1], interpolation=cv.INTER_LANCZOS4
-            )[keep]
-        rgb = scaled
-    if a.bw or (mono and not a.colorize):
-        rgb = cv.cvtColor(rgb, cv.COLOR_RGB2GRAY)
     unscaled = Image.fromarray(rgb).convert("RGB")
     steps = (0, 0.55, 1, 1, 1) if a.stages["inference"] else (0, 0.55, 1)
     for attempt, amount in enumerate(steps):
@@ -861,6 +996,8 @@ def finalize(
         with Image.open(buf) as check:
             archive.verify(check, out.size, a.dpi)
             decoded = np.array(check)
+            if not a.preview:
+                quality.jpeg(out, decoded, a)
             if a.print_size:
                 fw, fh = ImageOps.contain(
                     Image.new("L", unscaled.size), check.size
@@ -879,96 +1016,4 @@ def finalize(
         break
     else:
         p.error("Final JPEG face check failed after gentler retries")
-    from . import workers
-
-    a.review_task = None
-    if guard is not None and (not a.preview or a.focus_preview):
-        a.review_task = workers.start_review(source, decoded, a)
-    if a.colorize:
-        flags = scene.audit(
-            decoded,
-            [
-                np.asarray(row[:4]) * decoded.shape[1] / source.shape[1]
-                for row in guard.all_rows
-            ],
-            a.stages,
-        )
-        for flag in flags:
-            if (
-                flag == "bleed"
-                and a.stages.get("unaligned_spill", 1) < 0.006
-                and not a.stages.get("face_spill", True)
-            ):
-                a.advisories.append("color edge aligned with detail")
-            else:
-                a.reasons.append("color " + flag)
-    if hints:
-        drift = []
-        for x, y, r, red, green, blue in hints:
-            u = min(decoded.shape[1] - 1, round(x * decoded.shape[1] / source.shape[1]))
-            v = min(decoded.shape[0] - 1, round(y * decoded.shape[0] / source.shape[0]))
-            patch = decoded[max(0, v - 1) : v + 2, max(0, u - 1) : u + 2]
-            target = scene.lab(np.uint8([[[red, green, blue]]]))[0, 0, 1:]
-            difference = np.median(scene.lab(patch)[:, :, 1:], axis=(0, 1)) - target
-            drift.append(round(float(np.linalg.norm(difference)), 2))
-        a.stages["seed_chroma_difference"] = drift
-        if max(drift) > 20:
-            a.reasons.append("color hint mismatch")
-    a.stages["after"] = conservation.measure(decoded)
-    if guard is not None and (not a.preview or a.focus_preview):
-        inspection.paired(source, decoded, guard.all_rows, a)
-    a.stages["jpeg_verified"] = True
-    if a.stages["after"]["clipped"] > a.stages["before"]["clipped"] + 0.035:
-        a.reasons.append("increased clipping")
-    if archive.identity(a, region) != a.job:
-        raise ValueError("Source or settings changed during processing")
-    try:
-        review.finish(a, region)
-    except review.ReviewRequired as exc:
-        if a.window:
-            from .desk import decide
-
-            if decide(source, decoded, a.review_report):
-                a.visual_reviewed = True
-                review.finish(a, region)
-                if a.receipt:
-                    buf = io.BytesIO(archive.mark_reviewed(buf.getvalue()))
-                return publish(a, region, buf, dest)
-        if getattr(a, "session", None) is not None:
-            a.session.remember(a, region, dest, buf)
-            raise review.ReviewRequired(a.review_report) from None
-        raise exc
-    if getattr(a, "trial", False):
-        return
-    if a.focus_preview:
-        from .desk import pair
-
-        preview = pair(source, decoded, a.stages.get("focus"))
-        buf = io.BytesIO()
-        preview.save(buf, "JPEG", quality=90)
-    if a.preview:
-        print(base64.b64encode(buf.getvalue()).decode())
-    else:
-        return publish(a, region, buf, dest)
-
-
-def publish(a, region, buf, dest):
-    from . import archive
-    import hashlib
-
-    # Link only the completely written file, refusing collisions atomically.
-    with tempfile.NamedTemporaryFile(dir=dest.parent, delete=False) as tmp:
-        tmp_path = Path(tmp.name)
-    try:
-        with tmp_path.open("wb") as tmp:
-            tmp.write(buf.getbuffer())
-            tmp.flush()
-            os.fsync(tmp.fileno())
-        if archive.digest(tmp_path) != hashlib.sha256(buf.getbuffer()).hexdigest():
-            raise ValueError("Write verification failed")
-        if archive.identity(a, region) != a.job:
-            raise ValueError("Source changed before commit")
-        os.link(tmp_path, dest)
-    finally:
-        tmp_path.unlink(missing_ok=True)
-    return dest.resolve()
+    return buf, decoded

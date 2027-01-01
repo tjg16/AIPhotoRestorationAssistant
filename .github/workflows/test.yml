@@ -1,5 +1,13 @@
 name: Test
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      models:
+        type: boolean
+        description: Download verified models and test the two public examples
+        default: false
 permissions:
   contents: read
 jobs:
@@ -19,3 +27,29 @@ jobs:
       - run: python -m unittest discover -s tests -v
       - run: photo-restore doctor
       - run: python -m build
+      - run: python -m pip check
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.13'
+      - run: python -m pip install ".[mcp]" scikit-image ruff==0.17.8 mypy==2.5.0
+      - run: ruff format --check photorestoration tests
+      - run: ruff check photorestoration tests
+      - run: python -m mypy
+      - run: python -m tests.regression --baseline tests/reference.json
+      - run: python -m pip check
+  model-integration:
+    if: github.event_name == 'workflow_dispatch' && inputs.models
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.13'
+      - run: python -m pip install . scikit-image
+      - run: photo-restore models yunet sface naf dbcnn_model color
+      - run: photo-restore models --verify yunet sface naf dbcnn_model color
+      - run: python -m tests.regression --real

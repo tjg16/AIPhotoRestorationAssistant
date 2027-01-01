@@ -1,3 +1,7 @@
 include CHANGELOG.md
 include tests/check.py tests/__init__.py
 include tests/color_models.py
+include constraints-macos-py314.txt
+include tests/regression.py tests/corpus.json tests/reference.json
+recursive-include docs *.md
+include docs/examples/camera.png docs/examples/camera-restored.jpg docs/examples/migrant-mother.jpg docs/examples/migrant-mother-restored.jpg

@@ -1,0 +1,34 @@
+# Agent integration
+
+[Manual index](../README.md#manuals) · [CLI and MCP setup](reference.md#use-from-other-ai-agents)
+
+Use an installed skill with a local command runner, an MCP client supporting stdio or a Python host. For Codex and compatible skill hosts, install the runtime and use `photo-restore install-skill ~/.codex/skills` for a new installation. A Claude desktop client with local MCP support can use the [server configuration](reference.md#mcp-server) with a dedicated photo root. A remote chat by itself has no local filesystem.
+
+Ask for processing mode, color choice and strength, known hues, facial treatment and any confirmed later markings. Explain that Expert requires individual visual review of every photograph. Local Intelligent holds flagged work when used with a session. A hold never counts as a saved image.
+
+## Python host
+
+```python
+from threading import Event
+from photorestoration import ReviewSession, ReviewRequired, restore
+
+stop = Event()
+queue = ReviewSession(128)
+try:
+    result = restore("scan.tif", "view.jpg", session=queue, cancel=stop,
+                     processing="intelligent", thorough=True, compact=True,
+                     colorize=True, color_strength=2)
+except ReviewRequired as hold:
+    key = hold.report.get("pending_id")
+    print(hold.report["reasons"])
+    if key:
+        preview = queue.preview(key)
+```
+
+Keep a held session alive. Obtain consent before sharing a preview. After individual review, use `queue.approve(key, visual_reviewed=True)` only for that decision. Otherwise discard with `queue.clear()`. A missing key can indicate a candidate too large for the queue. Rerender with adequate memory. Call `stop.set()` from a separate control thread for cooperative cancellation. An active native call may finish before the next checkpoint.
+
+`review_stream(jobs, group_models=True)` groups compatible option sets and can change order. Match by returned source, never position. A job is a source, unique destination and options dictionary. Pass an Event as cancel inside each options dictionary if needed. Keep the default order when sequence matters. A subsequent render can already be running at the time of a hold.
+
+## Genealogy
+
+Follow the [genealogy contract](reference.md#ai-genealogy-research-assistant). Check authorization, living-person privacy, sensitive identifiers and publication rights separately. Keep the original citation and inventory linkage. Record restored and inferred details as derivative work. Never infer a person's name from the model or automatically edit a tree.

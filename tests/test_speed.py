@@ -152,7 +152,7 @@ class SpeedTests(unittest.TestCase):
         cpu.run.side_effect = lambda _, d: [d["input"]]
         with (
             patch.object(models, "session", return_value=gpu),
-            patch.object(models, "open_session", return_value=cpu),
+            patch("photorestoration.workers.session", return_value=cpu),
         ):
             np.testing.assert_array_equal(enhance.deblur(image), image)
         self.assertEqual(gpu.run.call_count, 1)

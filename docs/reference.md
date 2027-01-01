@@ -4,7 +4,7 @@
 
 Choose a topic or search for a command option. Run `photo-restore restore --help` for the complete parser reference. The examples use placeholder paths and independent destinations. Always start a new treatment from the original.
 
-- [Performance in 1.9.0](#performance-in-190)
+- [Performance in 1.10.0](#performance-in-1100)
 - [Color and surface repair](#color-and-surface-repair)
 - [Local processing in 1.9.0](#local-processing-in-190)
 - [Preservation tools introduced in 1.6.0](#preservation-tools-introduced-in-160)
@@ -20,14 +20,16 @@ Choose a topic or search for a command option. Run `photo-restore restore --help
 - [Resuming and reviewing safely](#resuming-and-reviewing-safely)
 - [Testing, releases and maintenance](#testing-releases-and-maintenance)
 
-## Performance in 1.9.0
+## Performance in 1.10.0
 
 Start with Local Intelligent, Thorough and Vivid for colorized family scans. Keep the default `--color-model auto` to compare all installed color models. One worker can use multiple CPU cores. The engine retains model sessions within a memory budget, scales inference threads to available CPUs and reads ahead up to 32 MiB of the next batch input. Reading a cloud placeholder can trigger a local download from your storage provider. No scans are sent to a model service.
 
-- On Apple silicon, NAFNet deblurring uses fixed 384-pixel tiles with Core ML when available. A comparison against the CPU on the first tile checks numerical agreement. Excessive drift or an inference failure switches to CPU. Full-image comparison, face safeguards and final JPEG verification remain active. The first run can include compilation.
+- On Apple silicon, NAFNet deblurring uses fixed 384-pixel tiles with Core ML when available. The first and selected additional tiles are compared with CPU output. Small images can use CPU directly. Excessive drift or an inference failure switches to CPU. Full-image comparison, face safeguards and final JPEG verification remain active. The first run can include compilation.
 - With enough available memory, offline visual review can run alongside final quality checks. Python callers can also iterate over `review_stream(jobs)` to review a held image while the next renders. Each job is a tuple of source path, distinct destination and keyword options. Each result contains the source, saved path or None, report and its ReviewSession. Submit only authorized work. One future job may finish even if you stop iterating. Advancing never approves a held image. Keep one stream per process.
 - To revise a single guided photo, call `restore` again with the same ReviewSession, source and settings, changing only `color_guide`. Before approval, the last eligible guided restoration can stay in RAM. The cache reuses the pre-guide result, including face comparison data. If only selections change, it reapplies overlapping edits around both the old and new selections and renders that area. Full-image safety checks and encoding still run. Check `reused_restoration`, `reused_color_base` and `guide_bounds` in stages. Use the latest pending ID. Approval or `session.clear()` releases the intermediate cache. Clear the session after the job. Separate CLI invocations start fresh.
 - Optional `--color-model adaptive` compares two candidates first and may skip additional models when agreement is high and measured risks are low. Use with Thorough inferred color only. It can change the selected result. Compare pilots before choosing it. It is excluded from the full-quality default.
+
+See [new measurements](BENCHMARKS.md), [capacity and caching](PERFORMANCE.md), [quality checks](QUALITY_ASSURANCE.md) and the [manual index](../README.md#manuals). Use `photo-restore tune naf --profile` for synthetic ONNX provider timings. Pilot details include stage durations. Python streams accept `group_models=True` for optional reordering. Pass a threading.Event as `cancel` to restore for cooperative cancellation.
 
 ### Five-photo development benchmark
 
@@ -143,7 +145,7 @@ Use a 64-bit Python 3.11 or newer with compatible wheels. Python 3.11 or 3.13 is
 ```sh
 git clone https://github.com/tjg16/AIPhotoRestorationAssistant.git
 cd AIPhotoRestorationAssistant
-git switch --detach v1.9.0
+git switch --detach v1.10.0
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install ".[mcp]"
@@ -157,7 +159,7 @@ photo-restore restore "/path/to/scan.tif" --compact
 ```powershell
 git clone https://github.com/tjg16/AIPhotoRestorationAssistant.git
 Set-Location AIPhotoRestorationAssistant
-git switch --detach v1.9.0
+git switch --detach v1.10.0
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install ".[mcp]"
 .\.venv\Scripts\photo-restore.exe doctor
@@ -165,7 +167,7 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\photo-restore.exe restore "C:\Photos\scan.tif" --compact
 ```
 
-You can also install a downloaded release wheel with `python -m pip install "ai_photo_restoration_assistant-1.9.0-py3-none-any.whl[mcp]"` in a virtual environment. Omit `[mcp]` for a smaller command-line installation. Run `photo-restore models` after reviewing the terms below. `python -m photorestoration` works in place of `photo-restore`. Optional [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) must be available on PATH with English data. On macOS use `brew install tesseract`. On Debian or Ubuntu use `sudo apt install tesseract-ocr`.
+You can also install a downloaded release wheel with `python -m pip install "ai_photo_restoration_assistant-1.10.0-py3-none-any.whl[mcp]"` in a virtual environment. Omit `[mcp]` for a smaller command-line installation. Run `photo-restore models` after reviewing the terms below. `python -m photorestoration` works in place of `photo-restore`. Optional [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) must be available on PATH with English data. On macOS use `brew install tesseract`. On Debian or Ubuntu use `sudo apt install tesseract-ocr`.
 
 ## Processing options
 
