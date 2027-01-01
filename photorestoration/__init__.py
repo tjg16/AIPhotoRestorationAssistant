@@ -2,7 +2,7 @@
 
 from .review import ReviewRequired as ReviewRequired, ReviewSession as ReviewSession
 
-__version__ = "2.1.0"
+__version__ = "2.2.0"
 
 
 def restore(source, output=None, *, report=None, session=None, cancel=None, **options):

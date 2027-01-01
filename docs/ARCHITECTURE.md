@@ -32,3 +32,7 @@ Keep image operations deterministic where possible. Add opt-in effects to parser
 ## [RapidRetouch 2.1.0 integration](RAPIDRETOUCH.md)
 
 The portrait adapter sends eligible RGB crops and YuNet landmarks through private pipes to a separate worker. Hybrid runs it before encoding the first candidate. Local runs it before tint, protection and enlargement. The local receipt includes the active revision.
+
+## Album metadata in 2.2.0
+
+[Album export](ALBUM_METADATA.md) embeds filename captions and keywords on restoration derivatives. Check for private names and addresses before sharing. Use `--no-album` for sensitive filenames. Verify full dates against records and treat noon as a placeholder. Confirm that retrofit preserves compressed image bytes and creates no extra files.

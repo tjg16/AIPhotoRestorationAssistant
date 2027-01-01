@@ -84,6 +84,10 @@ def metadata(a):
     attrs = ""
     if a.receipt:
         attrs = f' pr:Job="{a.job}" pr:Reviewed="{int(a.visual_reviewed)}" pr:Integrity="{"0" * 64}"'
+    if a.mode != "archival" and not a.no_album:
+        from .album import fields
+
+        return fields(a.source, what + ". Retain the original scan.", attrs)
     return f"""<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:pr="https://github.com/tjg16/AIPhotoRestorationAssistant/ns/1/" xmp:CreatorTool="AI Photo Restoration Assistant {__version__}"{attrs}><dc:description><rdf:Alt><rdf:li xml:lang="x-default">{what}. Retain the original scan.</rdf:li></rdf:Alt></dc:description></rdf:Description></rdf:RDF></x:xmpmeta>""".encode()
 
 
@@ -123,13 +127,27 @@ def receipt(p):
     return m[1].decode(), m[2] == b"1"
 
 
+def allowed_exif(im):
+    ex = im.getexif()
+    if not ex:
+        return True
+    if set(ex) - {270, 34665}:
+        return False
+    if 34665 not in ex:
+        return True
+    sub = ex.get_ifd(34665)
+    return set(sub) == {36867} and bool(
+        re.fullmatch(r"\d{4}:\d{2}:\d{2} 12:00:00", str(sub[36867]))
+    )
+
+
 def verify(im, size, dpi):
     im.load()
     if not (
         im.format == "JPEG"
         and im.size == size
         and im.mode == "RGB"
-        and not im.getexif()
+        and allowed_exif(im)
         and im.info.get("dpi") == (dpi, dpi)
         and JpegImagePlugin.get_sampling(im) == 0
         and all(max(q) == 1 for q in im.quantization.values())

@@ -40,3 +40,7 @@ Follow the [genealogy contract](reference.md#ai-genealogy-research-assistant). C
 ## [RapidRetouch 2.1.0 integration](RAPIDRETOUCH.md)
 
 Use `rapidretouch="auto"` or `"off"` with the Python restoration or hybrid candidate API. Check the stage report before describing any visible treatment. Do not export competing trials.
+
+## Album metadata in 2.2.0
+
+[Album export](ALBUM_METADATA.md) embeds filename captions and keywords on restoration derivatives. Check for private names and addresses before sharing. Use `--no-album` for sensitive filenames. Verify full dates against records and treat noon as a placeholder. Confirm that retrofit preserves compressed image bytes and creates no extra files.

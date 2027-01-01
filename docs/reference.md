@@ -20,7 +20,7 @@ Choose a topic or search for a command option. Run `photo-restore restore --help
 - [Resuming and reviewing safely](#resuming-and-reviewing-safely)
 - [Testing, releases and maintenance](#testing-releases-and-maintenance)
 
-## Portrait finishing in 2.1.0
+## Portrait finishing in 2.2.0
 
 See [the RapidRetouch manual](RAPIDRETOUCH.md) for setup, eligibility, bypass, diagnosis and controls. Check `photo-restore rapidretouch status` separately from ONNX preflight.
 
@@ -149,7 +149,7 @@ Use a 64-bit Python 3.11 or newer with compatible wheels. Python 3.11 or 3.13 is
 ```sh
 git clone https://github.com/tjg16/AIPhotoRestorationAssistant.git
 cd AIPhotoRestorationAssistant
-git switch --detach v2.1.0
+git switch --detach v2.2.0
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install ".[mcp]"
@@ -163,7 +163,7 @@ photo-restore restore "/path/to/scan.tif" --compact
 ```powershell
 git clone https://github.com/tjg16/AIPhotoRestorationAssistant.git
 Set-Location AIPhotoRestorationAssistant
-git switch --detach v2.1.0
+git switch --detach v2.2.0
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install ".[mcp]"
 .\.venv\Scripts\photo-restore.exe doctor
@@ -171,7 +171,7 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\photo-restore.exe restore "C:\Photos\scan.tif" --compact
 ```
 
-You can also install a downloaded release wheel with `python -m pip install "ai_photo_restoration_assistant-2.1.0-py3-none-any.whl[mcp]"` in a virtual environment. Omit `[mcp]` for a smaller command-line installation. Run `photo-restore models` after reviewing the terms below. `python -m photorestoration` works in place of `photo-restore`. Optional [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) must be available on PATH with English data. On macOS use `brew install tesseract`. On Debian or Ubuntu use `sudo apt install tesseract-ocr`.
+You can also install a downloaded release wheel with `python -m pip install "ai_photo_restoration_assistant-2.2.0-py3-none-any.whl[mcp]"` in a virtual environment. Omit `[mcp]` for a smaller command-line installation. Run `photo-restore models` after reviewing the terms below. `python -m photorestoration` works in place of `photo-restore`. Optional [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) must be available on PATH with English data. On macOS use `brew install tesseract`. On Debian or Ubuntu use `sudo apt install tesseract-ocr`.
 
 ## Processing options
 
@@ -472,7 +472,7 @@ photo-restore batch scans finished --resume --processing intelligent --hold-for-
 
 `--resume` enables `--receipt`. An embedded job fingerprint covers source bytes, region, processing settings, version and available model revisions. A separate embedded digest checks the JPEG bytes with its own digest slot blanked. A matching JPEG is decoded and checked before reuse, including after a simple rename in a batch. These are integrity checks, not signed credentials. A changed setting, edited file or missing receipt can require reconciliation. Use the same flags, including the hold flag, on individual approvals. Resolve duplicate inputs and preserve manual edits before continuing. Each new invocation enumerates the current directory. Keep a fixed selection in the calling agent if the source folder is growing.
 
-For the local engine, an XMP description states the treatment and software version. It excludes family names, paths, exact dates, GPS, reference labels and facial features. `--receipt` adds a linkable opaque job identifier, integrity value and review bit for private use. Omit receipts for sharing. Use `--no-provenance` for no disclosure metadata. It cannot be combined with resume or receipt. Sharing services may strip metadata. Repeat important disclosures in the album description and check filenames and identifying details.
+See [album metadata](ALBUM_METADATA.md) for automatic filename captions, keywords, treatment notes, complete dates, the noon placeholder and the local album command. Use `--no-album` to omit filename fields. Source GPS is excluded. `--receipt` adds a linkable opaque job identifier, integrity value and review bit for private use. Omit receipts for sharing. Use `--no-provenance` for no disclosure metadata. It cannot be combined with resume or receipt. Sharing services may strip metadata. Repeat important disclosures in the album description and check filenames and identifying details.
 
 The review report lists screening signals, actionable reasons, advisories, elapsed seconds, available process peak memory and system swap change. Process peak is cumulative and swap is system-wide. Token usage belongs to the host. Stage data includes attempted treatments, measured inputs and outputs, rejected candidates and selected models where applicable. Compare metrics with the visual result. Sharpness, clipping and color change cannot certify improvement. Keep the JSON private and in memory. Use `--strict-review` to escalate advisories. A single moderate cast, noise or softness warning or a weak uncorroborated region away from faces and writing can remain advisory. Serious repairs, face concerns, uncertain color treatment and material disagreement still request review. Expert requires review of every photo.
 

@@ -286,6 +286,7 @@ def candidate(
     scratches=(),
     extensive=False,
     rapidretouch="auto",
+    no_album=False,
 ):
     if route not in ("cloud", "hybrid") or not 0 <= strength <= 2.5:
         raise ValueError("Invalid route or color level")
@@ -387,6 +388,17 @@ def candidate(
                     )
         report.update(retries=attempt, protected_mae=round(worst, 2))
         if worst <= (48 if route == "cloud" else 3) and corr(original, actual) >= 0.55:
+            if not no_album:
+                from . import album
+
+                history = (
+                    f"AI restored ({route}). "
+                    + ("Estimated colorization. " if strength else "")
+                    + "Details may be reconstructed. Retain the original scan."
+                )
+                data = album.embed(data, album.fields(path, history))
+                with Image.open(io.BytesIO(data)) as final:
+                    archive.verify(final, (result.shape[1], result.shape[0]), 300)
             return Candidate(path, hashlib.sha256(raw).digest(), data, report)
         if route == "cloud":
             break

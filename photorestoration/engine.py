@@ -170,6 +170,11 @@ p.add_argument(
     "--strict-review", action="store_true", help="Escalate advisory warnings too"
 )
 p.add_argument(
+    "--no-album",
+    action="store_true",
+    help="Exclude filename, date and keyword metadata",
+)
+p.add_argument(
     "--no-provenance", action="store_true", help="Omit the restoration disclosure"
 )
 p.add_argument(
@@ -999,6 +1004,10 @@ def encode_stage(a, source, rgb, guard, profile):
         if a.preview and not a.focus_preview:
             out.thumbnail((900, 900), Image.Resampling.LANCZOS)
         buf = io.BytesIO()
+        from . import album
+
+        meta = archive.metadata(a)
+        include_album = not a.no_album and not a.no_provenance and a.mode != "archival"
         out.save(
             buf,
             "JPEG",
@@ -1006,8 +1015,10 @@ def encode_stage(a, source, rgb, guard, profile):
             subsampling=0,
             dpi=(a.dpi, a.dpi),
             icc_profile=profile.tobytes(),
-            xmp=archive.metadata(a),
+            xmp=b"" if include_album else meta,
         )
+        if include_album:
+            buf = io.BytesIO(album.embed(buf.getvalue(), meta))
         if a.receipt:
             buf = io.BytesIO(archive.seal(buf.getvalue()))
         buf.seek(0)

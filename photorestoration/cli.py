@@ -83,7 +83,10 @@ def route_request(opts, argv, source, output):
         args += ["--color-strength", str(opts.color_strength)]
     if opts.preview:
         args.append("--preview")
+    if opts.no_album:
+        args.append("--no-album")
     allowed = {
+        "--no-album",
         "--rapidretouch",
         "--output",
         "-o",
@@ -308,11 +311,15 @@ def dispatch():
     argv = sys.argv[1:]
     if not argv or argv[0] in ("-h", "--help"):
         print(
-            "photo-restore {rapidretouch,process,tune,reviewer,pilot,inventory,verify,restore,batch,split,genealogy,preflight,models,doctor,updates,benchmark,install-skill} ..."
+            "photo-restore {album,rapidretouch,process,tune,reviewer,pilot,inventory,verify,restore,batch,split,genealogy,preflight,models,doctor,updates,benchmark,install-skill} ..."
         )
         print("Run photo-restore restore --help for image options.")
         return
     cmd = argv.pop(0)
+    if cmd == "album":
+        from . import album
+
+        return album.main(argv)
     if cmd == "rapidretouch":
         from . import portrait
 

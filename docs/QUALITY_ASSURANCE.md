@@ -26,3 +26,7 @@ Thresholds are project screening choices. Use a calibrated capture workflow for 
 ## [RapidRetouch 2.1.0 integration](RAPIDRETOUCH.md)
 
 Run `python -m unittest tests.test_portrait`. Test with and without the pinned engine. Check landmark exclusions, locks, refusal of unexpected source bytes and the cloud bypass. Inspect actual before and after crops at full scale. An unchanged uncertain portrait is an intended outcome.
+
+## Album metadata in 2.2.0
+
+[Album export](ALBUM_METADATA.md) embeds filename captions and keywords on restoration derivatives. Check for private names and addresses before sharing. Use `--no-album` for sensitive filenames. Verify full dates against records and treat noon as a placeholder. Confirm that retrofit preserves compressed image bytes and creates no extra files.

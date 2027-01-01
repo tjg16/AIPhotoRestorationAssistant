@@ -50,6 +50,7 @@ def main(argv):
     )
     p.add_argument("--plan", action="store_true")
     p.add_argument("--window", action="store_true")
+    p.add_argument("--no-album", action="store_true")
     p.add_argument("--preview", action="store_true")
     p.add_argument("--approve", help="Exact token after reviewing one preview")
     provider = p.add_mutually_exclusive_group()
@@ -165,6 +166,7 @@ def main(argv):
             scratches=a.scratch,
             extensive=a.extensive,
             rapidretouch=a.rapidretouch,
+            no_album=a.no_album,
         )
         if item.digest != hashes[src]:
             raise ValueError("Input changed since planning")
@@ -239,6 +241,8 @@ def main(argv):
             if strength
             else ["--no-colorize"]
         )
+        if a.no_album:
+            args.append("--no-album")
         args += ["--preview"] if a.preview else ["-o", str(dest)]
         if a.window:
             args.append("--window")

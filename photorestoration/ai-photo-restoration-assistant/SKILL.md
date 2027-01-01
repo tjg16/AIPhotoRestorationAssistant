@@ -3,7 +3,7 @@ name: ai-photo-restoration-assistant
 description: Restore faded, scratched, torn, noisy or blurry photographs and family scans using Hybrid Intelligent, fully cloud or local processing with automatic damage analysis, reference-guided face checks and ranked local treatments. Use for faithful historical photo repair, portrait enhancement, photo colorization, enlargement and print preparation. Deliver one high-quality JPEG per source.
 license: MIT
 metadata:
-  version: "2.1.0"
+  version: "2.2.0"
 ---
 
 # AI Photo Restoration Assistant
@@ -150,6 +150,12 @@ Ask for known colors or an authorized reference. Map confirmed swatches to the s
 ## Check the actual result
 
 For images selected by the processing mode, review the source and proposed repair side by side when authorized, including enlarged damage areas. Inspect borders and handwriting for accidental loss, check every face and look for residual folds, repeated texture and seams. Rework missed damage with targeted strokes before saving. A quality score alone cannot establish success. Compare related photos together for inconsistent skin, skies, clothing, color spill and faint color. Normalization limits extreme casts. When both models are available, compare `--color-model blend` for a mix of DDColor and Artistic. Apply the selected strength before documented tints. Preserve intentional neutrals. Report incomplete repairs, inferred detail and any review you could not perform.
+
+## Album metadata
+
+Use the 2.2.0 exporter for every approved restoration. It embeds the source filename without the extension and delivery suffix, name keywords, complete dates and treatment history. Verify caption and date on a sample. Never infer missing dates or people. Mention the noon placeholder, estimated colors and any sensitive information in filenames before sharing. Honor requests for privacy with `--no-album`. Archival conversion remains private.
+
+For existing untagged cloud derivatives, use [album metadata](references/album.md). Preview locally first. Only use `--apply` on authorized copies. Verify one JPEG per input and no change in compressed pixels. Do not upload photos to an album without permission.
 
 ## Finish once
 

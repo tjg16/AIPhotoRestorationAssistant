@@ -3,7 +3,7 @@
 **Restore family photographs with Hybrid Intelligent, cloud AI or local processing. Keep the original and get one high-quality JPG per finished photo.**
 
 [![Portable tests](https://github.com/tjg16/AIPhotoRestorationAssistant/actions/workflows/test.yml/badge.svg)](https://github.com/tjg16/AIPhotoRestorationAssistant/actions/workflows/test.yml)
-[Release v2.1.0](https://github.com/tjg16/AIPhotoRestorationAssistant/releases/tag/v2.1.0) · [Changelog](CHANGELOG.md) · [Technical reference](docs/reference.md) · [Agent skill](photorestoration/ai-photo-restoration-assistant/SKILL.md) · [MIT license](LICENSE)
+[Release v2.2.0](https://github.com/tjg16/AIPhotoRestorationAssistant/releases/tag/v2.2.0) · [Changelog](CHANGELOG.md) · [Technical reference](docs/reference.md) · [Agent skill](photorestoration/ai-photo-restoration-assistant/SKILL.md) · [MIT license](LICENSE)
 
 Use the assistant to repair a damaged print, prepare a family album for sharing, or create a viewing copy for a genealogy project. It compares treatments in memory, checks faces and fine detail, and can hold difficult photos for review. Colorization is optional. You can use a terminal, Python, or an AI agent.
 
@@ -13,7 +13,13 @@ Use the assistant to repair a damaged print, prepare a family album for sharing,
 
 *Dorothea Lange, Migrant Mother, Nipomo, California, 1936.* [Library of Congress, FSA 8b29516](https://www.loc.gov/pictures/collection/fsa/requests.html) · [Public-domain record](https://commons.wikimedia.org/wiki/File:Lange-MigrantMother02.jpg). The right image was produced locally with v1.9.0, Thorough processing and Rich color. The clothing colors are estimates. Open either image to check faces, hands and the negative border.
 
-## Processing options in 2.1.0
+## Automatic album captions in 2.2.0
+
+Each new restoration carries a title, description, IPTC caption, filename-based keywords and treatment history in its single JPEG. Complete dates support timeline sorting. Partial dates stay in the caption. EXIF uses noon for an unknown time. A file named `Family Picnic - May 2 1950-cloud.jpg` gets the caption **Family Picnic - May 2 1950**.
+
+**Privacy change**. Names and other details in filenames travel with the picture. Use `--no-album` for private filenames. Archival conversion keeps its previous behavior. For older cloud copies, preview with `photo-restore album "/path/to/Cloud" --colorized` and add `--apply` to embed without recompression. See [album metadata and Google Photos](docs/ALBUM_METADATA.md) for limitations and verification.
+
+## Processing options in 2.2.0
 
 | First choice | How it works | Review |
 |---|---|---|
@@ -165,7 +171,7 @@ flowchart TD
 | Facial detail | Compares eligible face features, landmark edges and local texture. Can retry a gentler treatment or block saving. | Compare the eyes, hairline, teeth, age, expression and small faces with the source. A similarity score cannot establish identity. |
 | Writing and evidence | OCR and stroke heuristics can exclude likely text from repairs. Automatic color masks blend brightness detail. | Check dates, arrows, badges and inscriptions. Keep ambiguous marks until you know their purpose. |
 | Color | Scores weak color, extreme saturation, casts, skin anomalies and spill. Can use confirmed swatches and regional corrections. | Compare adjacent people, repeated outfits, skin, shadows and neutral surfaces. A convincing estimate can be historically wrong. |
-| Delivery | Reopens the JPEG and checks dimensions, encoding, profile, density and absence of EXIF. Checks the source and destination again before saving. | Confirm the correct filename, crop and print size. Keep a separate backup of the original. |
+| Delivery | Reopens the JPEG and checks dimensions, encoding, profile, density and permitted EXIF fields. Checks the source and destination again before saving. | Confirm the correct filename, crop and print size. Keep a separate backup of the original. |
 
 For repeatable tests, `photo-restore benchmark` measures synthetic repair masks and reconstruction error. The [color benchmark](docs/reference.md#scanning-and-checking-reproduction) can compare inferred color with known color originals using CIE76 and sampled CIEDE2000 differences. Keep evaluation photos separate from photos used to tune settings. [Test methods and limitations](docs/reference.md#testing-releases-and-maintenance)
 
@@ -179,7 +185,7 @@ For repeatable tests, `photo-restore benchmark` measures synthetic repair masks 
 | [Library of Congress still-image format recommendations](https://www.loc.gov/preservation/resources/rfs/stillimg.html) | Preserves the input and creates a separate access copy. | Preservation master selection, cataloging, redundant storage and migration. |
 | [ICC and sRGB](https://www.color.org/srgbprofiles.xalter) | Converts supported profiles to 8-bit sRGB, assumes sRGB for untagged color, embeds and verifies an output profile. | Scanner and display calibration, wide-gamut masters and physical print proofs. |
 | [JPEG encoding](https://www.w3.org/Graphics/JPEG/itu-t81.pdf) | Quality 100, 4:4:4 sampling, default 300 dpi. Full chroma sampling helps retain small colored edges. | Quality 100 is an encoder setting. JPEG remains lossy. Changing DPI alone cannot add detail. |
-| [XMP metadata](https://developer.adobe.com/xmp/docs/xmp-specifications/) | Embeds treatment and software information by default. Omits source EXIF, including GPS. | Keep names, captions, original metadata, citations and permissions in your archive. Visible writing and faces can still reveal private information. |
+| [XMP metadata](https://developer.adobe.com/xmp/docs/xmp-specifications/) | Embeds filename captions, keywords, full dates when available and treatment history on restorations. Omits source EXIF, including GPS. | Keep names, captions, original metadata, citations and permissions in your archive. Visible writing and faces can still reveal private information. |
 | File integrity | SHA-256 checks for model files, optional backup verification and private resume receipts. | Keep trusted checksums separately. A receipt cannot prove the scene or inferred colors are authentic. |
 
 ## Model comparison

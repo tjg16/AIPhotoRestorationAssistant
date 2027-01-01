@@ -1,4 +1,4 @@
-# Processing guide for version 2.1.0
+# Processing guide for version 2.2.0
 
 [Skill](../SKILL.md)
 
@@ -69,3 +69,7 @@ For headless reference review, use `--preview` instead of the window and capture
 - Framing changes or poor alignment can require another reference. Inspect straight edges, overlapping subjects, hands, jewelry and writing. Prefer the local route when correspondence is unreliable.
 - A rejection saves nothing for that photo. The JPEG is quality 100, 4:4:4, sRGB, 300 dpi with a treatment comment. Hybrid retains pixel dimensions without recovering detail absent from the source. Keep original scans separately.
 - For genealogy, split scans, archival conversion, proof profiles, local receipts and MCP, use the existing local interfaces with explicit review controls. A hybrid copy is a viewing derivative. Do not use it to establish identity.
+
+## Album fields
+
+The cloud and hybrid approval tokens include [album metadata](album.md). Use the same filename and privacy settings for preview and approval.

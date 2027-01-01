@@ -21,3 +21,7 @@ Source EXIF is omitted from new JPEGs. The image itself, filename, handwriting a
 ## [RapidRetouch 2.1.0 integration](RAPIDRETOUCH.md)
 
 The optional installer downloads pinned Python source and its license. Only an explicit installation contacts GitHub. The portrait stage processes crops locally in memory. No exposure of face crops to a new service is required.
+
+## Album metadata in 2.2.0
+
+[Album export](ALBUM_METADATA.md) embeds filename captions and keywords on restoration derivatives. Check for private names and addresses before sharing. Use `--no-album` for sensitive filenames. Verify full dates against records and treat noon as a placeholder. Confirm that retrofit preserves compressed image bytes and creates no extra files.

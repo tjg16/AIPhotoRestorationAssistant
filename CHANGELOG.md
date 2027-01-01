@@ -2,6 +2,12 @@
 
 Version numbers follow [Semantic Versioning](https://semver.org/). Dates are YYYY-MM-DD.
 
+## [2.2.0](https://github.com/tjg16/AIPhotoRestorationAssistant/releases/tag/v2.2.0) (2027-01-01)
+
+- Embed filename titles, captions, keyword hints, complete dates and restoration history in the single JPEG across restoration routes.
+- Add `--no-album` for privacy and keep archival conversion free of filename metadata.
+- Add an offline album preview and lossless metadata update for existing untagged cloud derivatives.
+
 ## [2.1.0](https://github.com/tjg16/AIPhotoRestorationAssistant/releases/tag/v2.1.0) (2027-01-01)
 
 - Add an optional pinned RapidRetouch source installer, isolated portrait worker and automatic eligibility checks for Hybrid Intelligent and Local Processing Only.
