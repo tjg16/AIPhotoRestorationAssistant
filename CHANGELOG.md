@@ -2,6 +2,14 @@
 
 Version numbers follow [Semantic Versioning](https://semver.org/). Dates are YYYY-MM-DD.
 
+## [1.7.0](https://github.com/tjg16/AIPhotoRestorationAssistant/releases/tag/v1.7.0) (2027-01-01)
+
+- Add independent on-device comparisons, optional offline Qwen and SmolVLM advisors for Apple silicon, a local approval window, issue crops and compact reports.
+- Evaluate likely folds, texture, reflective edge artifacts, possible fingerprints and fine facial detail. Add explicit matching of patterned borders and grain-aware fills.
+- Score up to three extra regional color trials. Support shared object palettes, separate region strength, and checks for color changes at real edges.
+- Reuse model sessions with a memory budget and offer a no-write pilot with prior-output comparisons and one or two local workers.
+- Retain the original, one quality-100 4:4:4 sRGB JPEG per completed photo, and individual Expert review. Review models are optional and never authorize publication.
+
 ## [1.6.0](https://github.com/tjg16/AIPhotoRestorationAssistant/releases/tag/v1.6.0) (2027-01-01)
 
 - Separate low-risk advisories from review holds. Add strict screening, stage diagnostics, review evaluation and a bounded Python review queue.

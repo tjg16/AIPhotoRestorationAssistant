@@ -93,6 +93,12 @@ def repair(before, proposal, mask, a, label, alternative=None, automatic=False):
                 alternative,
             )
         )
+    if a.thorough and not automatic and inside.sum() > 100 and not a.patch:
+        from .inspection import grain
+
+        textured = grain(before, proposal, inside, rim)
+        if textured is not proposal:
+            candidates.append((score(textured), label + " with grain", textured))
     cost, name, out = min(candidates, key=lambda t: t[0])
     if np.any(cv.absdiff(before, out)[~inside]):
         raise ValueError("Repair changed unselected pixels")

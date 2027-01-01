@@ -92,7 +92,15 @@ def doctor():
     print(
         "NVIDIA utility", shutil.which("nvidia-smi"), "OCR", shutil.which("tesseract")
     )
+    from . import localvision
+
     print("Weights", models.ROOT)
+    for k in localvision.PACKS:
+        ready = (localvision.ROOT / "b13885" / "llama-server").is_file() and all(
+            (localvision.ROOT / url.split("/")[-1]).is_file()
+            for url, _ in localvision.artifacts(k)
+        )
+        print("Local visual reviewer", k, "present" if ready else "not installed")
     for k in models.MODELS:
         print(k, "present" if models.filename(k).is_file() else "missing")
 

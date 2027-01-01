@@ -25,8 +25,11 @@ def identity(a, region):
         "source",
         "output",
         "brief",
+        "window",
+        "compact",
         "resume",
         "preview",
+        "focus_preview",
         "analyze",
         "inspect",
         "visual_reviewed",
@@ -41,8 +44,9 @@ def identity(a, region):
         plan = json.loads(a.palette)
         opts["palette"] = [
             plan["colors"],
-            plan["photos"].get(a.source.name, []),
+            plan.get("photos", {}).get(a.source.name, []),
             plan.get("evidence", {}),
+            plan.get("objects", {}).get(a.source.name, []),
         ]
     available = (
         {n: v[1] for n, v in models.MODELS.items() if models.filename(n).is_file()}
@@ -67,7 +71,7 @@ def metadata(a):
         )
     if a.stages.get("guided_seeds") or a.tint:
         what += ". Guided color treatment"
-    if any(x["selected"] == "LaMa" for x in a.stages.get("repairs", [])):
+    if any(x["selected"].startswith("LaMa") for x in a.stages.get("repairs", [])):
         what += ". AI damage reconstruction"
     if "face blend" in a.stages.get("selected", ""):
         what += ". AI facial reconstruction"
@@ -75,6 +79,15 @@ def metadata(a):
     if a.receipt:
         attrs = f' pr:Job="{a.job}" pr:Reviewed="{int(a.visual_reviewed)}" pr:Integrity="{"0" * 64}"'
     return f"""<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:pr="https://github.com/tjg16/AIPhotoRestorationAssistant/ns/1/" xmp:CreatorTool="AI Photo Restoration Assistant {__version__}"{attrs}><dc:description><rdf:Alt><rdf:li xml:lang="x-default">{what}. Retain the original scan.</rdf:li></rdf:Alt></dc:description></rdf:Description></rdf:RDF></x:xmpmeta>""".encode()
+
+
+def mark_reviewed(data):
+    data = data.replace(b'pr:Reviewed="0"', b'pr:Reviewed="1"', 1)
+    return seal(
+        re.sub(
+            rb'pr:Integrity="[0-9a-f]{64}', b'pr:Integrity="' + b"0" * 64, data, count=1
+        )
+    )
 
 
 def seal(data):

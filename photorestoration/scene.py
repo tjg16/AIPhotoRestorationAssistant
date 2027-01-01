@@ -142,6 +142,25 @@ def audit(rgb, faces, report=None):
     if report is not None:
         report["color_metrics"] = {k: round(float(v), 4) for k, v in d.items()}
         report["severe_cast"] = bool(d["cast"] > 12)
+        if d["bleed"] > 0.025:
+            # Distinguish a legitimate chroma edge beside a luminance edge
+            # from unexplained spill on an otherwise even surface.
+            data = lab(reduced)
+            pixels = data[:, :, 1:]
+            light = data[:, :, 0]
+            aligned = (
+                cv.dilate(
+                    cv.Canny(assess.gray(reduced), 28, 70), np.ones((5, 5), np.uint8)
+                )
+                > 0
+            )
+            drift = (length(pixels - cv.blur(pixels, (7, 7))) > 5) & (
+                abs(cv.Laplacian(light, cv.CV_32F)) < 3
+            )
+            report["unaligned_spill"] = round(float((drift & ~aligned).mean()), 5)
+            report["face_spill"] = bool(
+                (drift & face & ~aligned).sum() > max(5, face.sum() * 0.015)
+            )
     flags = [
         k
         for k, v in dict(
@@ -453,7 +472,7 @@ def palette_hints(plan, filename, reference=None):
     data = json.loads(plan) if isinstance(plan, str) else plan
     colors = data["colors"]
     result = []
-    for name, x, y, r in data["photos"].get(filename, []):
+    for name, x, y, r in data.get("photos", {}).get(filename, []):
         color = colors[name]
         if isinstance(color, dict):
             if reference is None:

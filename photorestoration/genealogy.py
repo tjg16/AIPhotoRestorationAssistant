@@ -3,7 +3,7 @@
 from pathlib import Path
 import hashlib, json
 from .engine import parser, run
-from . import __version__
+from . import __version__, review
 
 
 def digest(path):
@@ -34,7 +34,13 @@ def derivative(project, source, reviewed=False, extra=()):
     if dest.parent.resolve() != dest.parent:
         raise ValueError("Linked output directories are not supported")
     args = parser.parse_args([str(src), *extra])
-    if args.output or args.inspect or args.preview or args.analyze:
+    if (
+        args.output
+        or args.inspect
+        or args.preview
+        or args.analyze
+        or args.focus_preview
+    ):
         raise ValueError("Use the managed derivative destination")
     args.output = dest
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -56,6 +62,8 @@ def derivative(project, source, reviewed=False, extra=()):
             private_job_id=args.job,
             reconstruction=args.mode == "reconstructed",
             review_required=True,
-            processing_review=args.review_report,
+            processing_review=review.compact(args.review_report)
+            if args.compact
+            else args.review_report,
         )
     )

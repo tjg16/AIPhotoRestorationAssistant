@@ -3,7 +3,7 @@ import argparse, sys, os, shutil
 from pathlib import Path
 from . import __version__, setup, models, ReviewRequired
 from .engine import parser, run
-from . import film
+from . import film, review
 from PIL import Image, ImageOps
 import pillow_heif, numpy as np
 
@@ -102,7 +102,7 @@ def group(command, args):
     opts = parser.parse_args(["placeholder", *rest])
     if opts.visual_reviewed or opts.region is not None:
         p.error("Review each held image with restore and its own destination")
-    if opts.output or opts.preview or opts.inspect:
+    if opts.output or opts.preview or opts.inspect or opts.focus_preview:
         p.error("Use --analyze or specify output directory only")
     if (
         opts.protect
@@ -113,7 +113,7 @@ def group(command, args):
         or (command == "split" and opts.palette)
     ):
         p.error("Use individual color hints per photo or batch with a named palette")
-    if opts.patch or opts.fold or opts.stroke or opts.mask:
+    if opts.border or opts.patch or opts.fold or opts.stroke or opts.mask:
         p.error("Trace damage per photo")
     if opts.remove_mark:
         p.error("Use --remove-mark on individual photographs only")
@@ -172,6 +172,9 @@ def group(command, args):
     held = 0
     failures = 0
     colors = []
+    import collections
+
+    signals = collections.Counter()
     counts = dict(saved=0, verified=0, referred=0, screened=0)
     for f, box, dest in jobs:
         opts.visual_reviewed = False
@@ -184,7 +187,9 @@ def group(command, args):
                 ] += 1
                 counts["screened"] += int(bool(opts.review_report["screening"]))
                 counts["referred"] += int(opts.review_report["visual_review"])
-                print(result)
+                if not opts.compact:
+                    print(result)
+                signals.update(opts.review_report["screening"])
                 if opts.thorough and opts.colorize:
                     from .scene import lab, length
 
@@ -198,7 +203,11 @@ def group(command, args):
                         )
 
         except ReviewRequired as exc:
-            print(exc, file=sys.stderr)
+            print(
+                json.dumps(review.compact(exc.report)) if opts.compact else exc,
+                file=sys.stderr,
+            )
+            signals.update(exc.report["screening"])
             counts["screened"] += 1
             counts["referred"] += 1
             held += 1
@@ -217,9 +226,12 @@ def group(command, args):
                     round(float(median), 1),
                     file=sys.stderr,
                 )
-    if len(jobs) > 1:
+    if len(jobs) > 1 or opts.compact:
         print(
-            json.dumps(dict(batch=counts, held=held, failed=failures)), file=sys.stderr
+            json.dumps(
+                dict(batch=counts, held=held, failed=failures, signals=dict(signals))
+            ),
+            file=sys.stderr,
         )
     return 1 if failures else (3 if held else 0)
 
@@ -228,7 +240,10 @@ def main():
     try:
         return dispatch()
     except ReviewRequired as exc:
-        print(exc, file=sys.stderr)
+        print(
+            json.dumps(review.compact(exc.report)) if "--compact" in sys.argv else exc,
+            file=sys.stderr,
+        )
         return 3
 
 
@@ -236,11 +251,23 @@ def dispatch():
     argv = sys.argv[1:]
     if not argv or argv[0] in ("-h", "--help"):
         print(
-            "photo-restore {inventory,verify,restore,batch,split,genealogy,preflight,models,doctor,updates,benchmark,install-skill} ..."
+            "photo-restore {reviewer,pilot,inventory,verify,restore,batch,split,genealogy,preflight,models,doctor,updates,benchmark,install-skill} ..."
         )
         print("Run photo-restore restore --help for image options.")
         return
     cmd = argv.pop(0)
+    if cmd == "pilot":
+        from . import pilot
+
+        return pilot.run(argv)
+    if cmd == "reviewer":
+        from . import localvision
+
+        p = argparse.ArgumentParser(prog="photo-restore reviewer")
+        p.add_argument("action", choices=["install", "benchmark"])
+        p.add_argument("names", choices=list(localvision.PACKS), nargs="+")
+        args = p.parse_args(argv)
+        return getattr(localvision, args.action)(args.names)
     if cmd == "--version":
         print(__version__)
         return
@@ -369,3 +396,5 @@ def dispatch():
     dest = run(options)
     if dest:
         print(dest)
+        if options.compact:
+            print(json.dumps(review.compact(options.review_report)), file=sys.stderr)

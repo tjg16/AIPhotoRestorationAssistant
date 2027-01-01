@@ -189,10 +189,67 @@ p.add_argument(
     metavar=("DX", "DY"),
     help="Compare a trusted offset from the original inside a damage mask",
 )
+p.add_argument(
+    "--reviewer",
+    choices=("auto", "off", "small", "qwen"),
+    default="auto",
+    help="Offline visual second opinion, no downloads",
+)
+p.add_argument(
+    "--region-gains",
+    nargs=3,
+    type=float,
+    metavar=("FACE", "CLOTHING", "SCENE"),
+    default=[1, 1, 1],
+)
+p.add_argument(
+    "--window",
+    action="store_true",
+    help="Review held results in a local before/after window",
+)
+p.add_argument(
+    "--compact",
+    action="store_true",
+    help="Summarize agent responses and avoid per-photo logs",
+)
+p.add_argument(
+    "--border",
+    action="store_true",
+    help="Match an explicitly selected gap to a repeating decorative print border",
+)
+p.add_argument(
+    "--focus-preview",
+    action="store_true",
+    help="Only output an in-memory before/after pair centered on the suspected issue",
+)
 parser = p
 
 
 def run(a, region=None):
+    if a.focus_preview:
+        if a.analyze or a.inspect or a.proof_profile:
+            raise ValueError("Use focus preview by itself")
+        a.preview = True
+    if a.window:
+        if (
+            a.processing == "automatic"
+            or a.preview
+            or a.analyze
+            or a.inspect
+            or a.visual_reviewed
+        ):
+            raise ValueError(
+                "Local window requires pending Intelligent or Expert processing"
+            )
+        a.hold_for_review = True
+    if a.compact:
+        a.brief = True
+        if a.processing == "intelligent":
+            a.hold_for_review = True
+    if not all(0.5 <= n <= 1.5 for n in a.region_gains) or (
+        list(a.region_gains) != [1, 1, 1] and not a.colorize
+    ):
+        raise ValueError("Region gains require color and values from 0.5 to 1.5")
     review.start(a)
     if a.region is not None:
         if region is not None or a.output is None and not (a.preview or a.analyze):
@@ -219,6 +276,8 @@ def execute(a, region):
         except BaseException:
             print(diagnostics.getvalue(), file=original_stderr, end="")
             raise
+    if a.compact:
+        return result
     if a.review_report and (a.reasons or a.visual_reviewed or a.processing == "expert"):
         import json
 
@@ -227,8 +286,10 @@ def execute(a, region):
 
 
 def render(a, region=None):
-    from . import archive, conservation
+    from . import archive, conservation, inspection
 
+    if a.border and (a.patch or a.remove_mark or not (a.stroke or a.mask)):
+        raise ValueError("Border repair requires its own selection")
     if a.patch and not (a.mask or a.stroke or a.remove_mark):
         raise ValueError("Patch requires selected damage")
     if a.proof_profile and not a.preview:
@@ -301,7 +362,8 @@ def render(a, region=None):
             a.review_report["destination"] = existing.name
             return existing.resolve()
     if dest.suffix.lower() != ".jpg" or (
-        os.path.lexists(dest) and not (a.preview or a.inspect or a.analyze)
+        os.path.lexists(dest)
+        and not (a.preview or a.inspect or a.analyze or getattr(a, "trial", False))
     ):
         p.error("Choose a new .jpg path. Existing files are protected.")
     if a.bw and a.colorize:
@@ -412,7 +474,10 @@ def render(a, region=None):
             p.error("Check damage selection")
         a.manual_mask = mask
         prior = rgb
-        if a.mode == "reconstructed":
+        if a.border:
+            rgb = inspection.border(prior, mask)
+            a.reasons.append("decorative border repair")
+        elif a.mode == "reconstructed":
             rgb = (
                 retouch.reconstruct(rgb, mask)
                 if a.thorough
@@ -421,7 +486,7 @@ def render(a, region=None):
         else:
             rgb = cv.inpaint(rgb, mask, 3, cv.INPAINT_TELEA)
         alt = None
-        if a.thorough:
+        if a.thorough and not a.border:
             alt = cv.inpaint(prior, mask, 4, cv.INPAINT_NS)
         if a.patch:
             alt = conservation.donor(prior, mask, *a.patch)
@@ -430,7 +495,11 @@ def render(a, region=None):
             rgb,
             mask,
             a,
-            "LaMa" if a.mode == "reconstructed" else "manual fill",
+            "border"
+            if a.border
+            else "LaMa"
+            if a.mode == "reconstructed"
+            else "manual fill",
             alt,
         )
         if a.patch:
@@ -533,6 +602,8 @@ def render(a, region=None):
         if a.thorough and a.colorize and kind in ("sepia", "mono") and not a.analyze:
             rgb, count = conservation.recover(rgb, protected)
             a.stages["recovered_detail_pixels"] = count
+        if a.thorough and not a.analyze:
+            rgb = inspection.surface(rgb, guard.all_rows, protected, a)
         assess.log("Print type estimate", kind)
         if not a.no_auto_repair and (
             a.scratch_detector == "on"
@@ -584,6 +655,13 @@ def render(a, region=None):
             rgb = finish.normalize(rgb, guard.all_rows, light)
             assess.log("Normalized inferred color using original lightness")
         rgb = finish.vibrance(rgb, guard.all_rows, a.color_strength)
+    if a.stages["inference"] and not a.raw_color:
+        if list(a.region_gains) != [1, 1, 1]:
+            rgb = inspection.regional(rgb, guard.all_rows, a.region_gains, a.stages)
+        if a.thorough:
+            rgb = inspection.corrections(rgb, guard.all_rows, a.stages)
+    elif list(a.region_gains) != [1, 1, 1]:
+        a.advisories.append("region gains skipped for retained or raw color")
     hints = list(a.hint or [])
     if a.palette:
         reference = None
@@ -607,7 +685,7 @@ def render(a, region=None):
         labels = plan.get("evidence", {})
         evidence = [
             labels.get(key, "unspecified")
-            for key, *_ in plan["photos"].get(a.source.name, [])
+            for key, *_ in plan.get("photos", {}).get(a.source.name, [])
         ]
         if any(
             v not in ("documented", "reported", "plausible", "estimated", "unspecified")
@@ -618,6 +696,29 @@ def render(a, region=None):
     a.stages["guided_seeds"] = len(hints)
     if hints:
         rgb = scene.hint_colors(rgb, hints, a.exclude_hint)
+    if a.palette:
+        material = []
+        for key, category, x, y, r in plan.get("objects", {}).get(a.source.name, []):
+            sample = scene.palette_hints(
+                {"colors": plan["colors"], "photos": {"one": [[key, x, y, r]]}},
+                "one",
+                reference,
+            )[0]
+            label = labels.get(key, "unspecified")
+            if label not in (
+                "documented",
+                "reported",
+                "plausible",
+                "estimated",
+                "unspecified",
+            ):
+                raise ValueError("Invalid evidence label")
+            evidence.append(label)
+            material.append((category, *sample))
+        if material:
+            rgb = inspection.objects(rgb, material)
+            a.stages["guided_seeds"] += len(material)
+            hints.extend(item[1:] for item in material)
     if a.tint:
         rgb = film.palette(rgb, a.tint)
     if protected is not None and protected.any():
@@ -660,7 +761,7 @@ def render(a, region=None):
                 profile, profile, str(a.proof_profile), "RGB", "RGB"
             )
             out = ImageCms.applyTransform(out, transform)
-        if a.preview:
+        if a.preview and not a.focus_preview:
             out.thumbnail((900, 900), Image.Resampling.LANCZOS)
         buf = io.BytesIO()
         out.save(
@@ -705,7 +806,15 @@ def render(a, region=None):
             ],
             a.stages,
         )
-        a.reasons.extend("color " + flag for flag in flags)
+        for flag in flags:
+            if (
+                flag == "bleed"
+                and a.stages.get("unaligned_spill", 1) < 0.006
+                and not a.stages.get("face_spill", True)
+            ):
+                a.advisories.append("color edge aligned with detail")
+            else:
+                a.reasons.append("color " + flag)
     if hints:
         drift = []
         for x, y, r, red, green, blue in hints:
@@ -719,6 +828,8 @@ def render(a, region=None):
         if max(drift) > 20:
             a.reasons.append("color hint mismatch")
     a.stages["after"] = conservation.measure(decoded)
+    if guard is not None and (not a.preview or a.focus_preview):
+        inspection.paired(source, decoded, guard.all_rows, a)
     a.stages["jpeg_verified"] = True
     if a.stages["after"]["clipped"] > a.stages["before"]["clipped"] + 0.035:
         a.reasons.append("increased clipping")
@@ -727,10 +838,27 @@ def render(a, region=None):
     try:
         review.finish(a, region)
     except review.ReviewRequired as exc:
+        if a.window:
+            from .desk import decide
+
+            if decide(source, decoded, a.review_report):
+                a.visual_reviewed = True
+                review.finish(a, region)
+                if a.receipt:
+                    buf = io.BytesIO(archive.mark_reviewed(buf.getvalue()))
+                return publish(a, region, buf, dest)
         if getattr(a, "session", None) is not None:
             a.session.remember(a, region, dest, buf)
             raise review.ReviewRequired(a.review_report) from None
         raise exc
+    if getattr(a, "trial", False):
+        return
+    if a.focus_preview:
+        from .desk import pair
+
+        preview = pair(source, decoded, a.stages.get("focus"))
+        buf = io.BytesIO()
+        preview.save(buf, "JPEG", quality=90)
     if a.preview:
         print(base64.b64encode(buf.getvalue()).decode())
     else:

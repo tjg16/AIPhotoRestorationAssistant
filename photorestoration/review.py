@@ -157,19 +157,33 @@ class ReviewSession:
         if archive.identity(a, region) != a.job:
             raise ValueError("Stale candidate")
         if a.receipt:
-            import re
-
-            data = data.replace(b'pr:Reviewed="0"', b'pr:Reviewed="1"', 1)
-            data = archive.seal(
-                re.sub(
-                    rb'pr:Integrity="[0-9a-f]{64}',
-                    b'pr:Integrity="' + b"0" * 64,
-                    data,
-                    count=1,
-                )
-            )
+            data = archive.mark_reviewed(data)
         a.visual_reviewed = True
         finish(a, region)
         result = engine.publish(a, region, io.BytesIO(data), a.output)
         del self.pending[key]
         return result
+
+
+def compact(report):
+    result = {
+        k: report[k]
+        for k in (
+            "held",
+            "visual_review",
+            "visual_reviewed",
+            "processing",
+            "reasons",
+            "source",
+            "destination",
+            "region",
+            "pending_id",
+        )
+        if k in report
+    }
+    for k in ("focus", "geometry_size", "reviewer", "verified_resume"):
+        if k in report["stages"]:
+            result[k] = report["stages"][k]
+    if report["advisories"]:
+        result["advisories"] = report["advisories"]
+    return result

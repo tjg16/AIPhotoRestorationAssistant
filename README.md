@@ -1,12 +1,70 @@
 # AI Photo Restoration Assistant
 
-**v1.6.0** · [Releases](https://github.com/tjg16/AIPhotoRestorationAssistant/releases) · [Changelog](CHANGELOG.md) · [Agent instructions](photorestoration/ai-photo-restoration-assistant/SKILL.md) · [MIT](LICENSE)
+**v1.7.0** · [Releases](https://github.com/tjg16/AIPhotoRestorationAssistant/releases) · [Changelog](CHANGELOG.md) · [Agent instructions](photorestoration/ai-photo-restoration-assistant/SKILL.md) · [MIT](LICENSE)
 
 Restore historic family photographs on your own computer. Run it from a terminal, a Python application, an Agent Skills client or a local MCP client. Original files stay untouched. Each successful restoration saves **one quality-100, 4:4:4 sRGB JPEG**. Alternatives are compared in memory. No contact sheets, masks, reports or separate before-and-after files are saved.
 
 ![Portable test status](https://github.com/tjg16/AIPhotoRestorationAssistant/actions/workflows/test.yml/badge.svg)
 
-## What's new in 1.6.0
+## Local processing in 1.7.0
+
+**Recommended for family scans**. Choose Local Intelligent and thorough processing. If colorization is wanted, choose Vivid. Start with a small pilot. Choose a new destination for the actual run.
+
+```sh
+photo-restore pilot portrait.tif group.jpg outdoor.jpg --thorough --colorize --color-strength 2
+photo-restore batch scans finished --processing intelligent --hold-for-review --compact --thorough --colorize --color-strength 2 --resume
+```
+
+Replace both color arguments with `--no-colorize` to keep the original treatment. Use `--orient` for eligible sideways scans. All modes use local image processing. The three choices govern visual review. **Expert requires review of every photo.** A chat host may charge tokens for orchestration, tool output or authorized visual review. This project never submits images to a remote reviewer. A local vision model uses its own computer resources.
+
+### Reduce review overhead
+
+- `--compact` enables the pre-save hold for Local Intelligent, suppresses routine successful paths in batch mode and returns counts, signal totals and short exceptions. Keep full diagnostics local by omitting this option and capturing stderr in memory. MCP accepts `compact=true`. The Python API can still populate a detailed report dictionary.
+- `--window` lets a person inspect held photos on the computer. It requires Tk and a desktop session. Compare the aligned original with decoded output, switch to grayscale or inspect the proposed problem area. Only the explicit review button saves a JPEG. Closing or pressing Escape leaves that photo pending. Automatic processing has no review window. A command waiting for a person should run in an attended session.
+- `--focus-preview` on one restore command emits only a base64 768 by 384 before/after comparison on stdout. It uses the suggested crop if available or the entire aligned frame otherwise. No file is saved. Keep it out of logs. An agent needs permission before bringing any preview into chat. Use full-frame review for context and for Expert. Continue to confirm individual decisions only.
+- The assistant compares remaining edge structure, checks for texture changes around eyes, mouth, ears and hairline, and measures color spill away from real edges. Small-face and identity checks remain active. No detector establishes that a specific detail is genuine. Never use a result to prove a person's identity.
+
+### Offline vision advisors on Apple silicon
+
+No language model is required. `--reviewer auto` uses an installed Qwen advisor for flagged work and Expert when memory allows. `--reviewer off` skips language inference. Explicit `qwen` or `small` requests a comparison even on routine restorations. Missing or failed explicit requests produce a review reason. No automatic downloads. Review setup retains weights and the runtime under the model directory in `reviewer`. Setup verifies pinned downloads. Inference uses an offline llama.cpp child process on a private Unix socket, with no TCP listener, user interface or stored image files. The runtime stays available within the job. Use a dedicated, trusted model directory.
+
+```sh
+photo-restore reviewer install qwen
+photo-restore reviewer install small
+photo-restore reviewer benchmark small qwen
+```
+
+Only install selected models after checking their terms and approving downloads. [Qwen2.5-VL 3B Q4](https://huggingface.co/ggml-org/Qwen2.5-VL-3B-Instruct-GGUF) and its projector total about 2.78 GB. [SmolVLM 500M Q8](https://huggingface.co/ggml-org/SmolVLM-500M-Instruct-GGUF) and its projector total about 546 MB. The shared [llama.cpp runtime](https://github.com/ggml-org/llama.cpp/releases/tag/b13885) is about 18 MB compressed. These separate third-party artifacts are not included in the MIT package. Other platforms retain local numerical checks and the optional Tk review window.
+
+In the bundled 12-pair synthetic comparison on an M4 Mac, the revised prompt produced 9 exact labels with Qwen and 1 with SmolVLM. Qwen missed changed lettering and misclassified two defects. These are development examples used in prompt selection. They do not estimate accuracy on family photographs. SmolVLM is experimental. A language model may add a concern but can never clear an existing hold or replace Expert review.
+
+### Repairs and color consistency
+
+- Thorough mode looks for paired light and dark fold lines, joins short gaps in corroborated cracks, and tests a restrained illumination correction away from protected regions. A proposed or corrected fold is flagged. Repeating print texture, fingerprint-like ridges and reflective edges are advisory clues. They can be real details. Do not automatically erase them. Select irregular tears with strokes or masks. A local grain candidate can compete on sufficiently large manual fills.
+- For damage in a repeating decorative border, add `--border` to a single-photo stroke or mask. It requires matching intact material on both sides and refuses uncertain corners. Use the original's oriented coordinates. Review the repeat before saving.
+- Inferred color can undergo up to three additional regional trials for faces, boundaries and shadows or highlights. Only measured improvements survive these trials. Existing tone selection, color ranking and hard face retries are separate. Use `--region-gains 0.95 1.1 1` to adjust relative saturation for face, approximate clothing and remaining scene respectively. Values range from 0.5 to 1.5. These geometric masks are estimates. Default gains are neutral.
+- For more precise separation, provide confirmed object seeds in the existing palette. The software grows a connected region within a radius using edges and tonal similarity. Reuse an anonymous key only on confirmed repeats. Supported categories are skin, hair, clothing, uniform, white, vegetation, building, vehicle and background. White fabric seeds require bright material. A shared color can come from a verified sample or explicit RGB. A material label alone never assigns a historical color.
+
+```json
+{
+  "colors": {"coat": [52, 65, 88]},
+  "evidence": {"coat": "plausible"},
+  "objects": {
+    "first.jpg": [["coat", "uniform", 140, 210, 42]],
+    "second.jpg": [["coat", "uniform", 220, 315, 60]]
+  }
+}
+```
+
+Use anonymous, private JSON with `--palette env` and `PHOTO_PALETTE` or pass the dictionary in Python or MCP. The example is illustrative. Check real clothing and vehicle colors against appropriate period evidence before assigning them.
+
+### Pilot and performance
+
+`photo-restore pilot` accepts 1 to 12 explicit photographs followed by rendering flags. It runs the full checks without publishing outputs. Include a mixture of faces, wear, lighting and clean controls. Add `--details` for local per-case measurements. Repeat `--baseline DIR` to compare clipping, tonal span and edge energy with earlier JPEGs by exact filename or the two standard restored naming patterns. Missing or ambiguous matches return null. Check that filenames actually refer to the same prints. These measurements do not prove preference or fidelity. A pilot cannot approve a final render.
+
+Use one worker by default. Compare `--workers 2` in a pilot only if enough memory is available. Two processes can duplicate large models. Check the largest worker peak, elapsed time and system swap. The coordinator peak alone excludes children. ONNX sessions are reused within a memory budget when file identity is unchanged. Set `PHOTO_CACHE=0` to disable the additional cache. A Mac can use Apple Vision foreground masks and Core ML for compatible enlargement. Other stages can remain on CPU. Never assume that all inference runs on a GPU.
+
+## Preservation tools introduced in 1.6.0
 
 **Keep the original and get one finished JPG per photograph.** This release adds checks for damage, color and faces, a private way to restart interrupted batches, and a short disclosure inside the JPEG. No database, face index, sidecar, separate preview or second export is required. All new runtime features work without a cloud account. The [preservation guide](photorestoration/ai-photo-restoration-assistant/references/preservation.md) covers care of prints, scanning, evidence, private backups, testing and further research.
 
@@ -29,7 +87,7 @@ Use a 64-bit Python 3.11 or newer with compatible wheels. Python 3.11 or 3.13 is
 ```sh
 git clone https://github.com/tjg16/AIPhotoRestorationAssistant.git
 cd AIPhotoRestorationAssistant
-git switch --detach v1.6.0
+git switch --detach v1.7.0
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install ".[mcp]"
@@ -43,7 +101,7 @@ photo-restore restore "/path/to/scan.tif"
 ```powershell
 git clone https://github.com/tjg16/AIPhotoRestorationAssistant.git
 Set-Location AIPhotoRestorationAssistant
-git switch --detach v1.6.0
+git switch --detach v1.7.0
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install ".[mcp]"
 .\.venv\Scripts\photo-restore.exe doctor
@@ -51,7 +109,7 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\photo-restore.exe restore "C:\Photos\scan.tif"
 ```
 
-You can also install a downloaded release wheel with `python -m pip install "ai_photo_restoration_assistant-1.6.0-py3-none-any.whl[mcp]"` in a virtual environment. Omit `[mcp]` for a smaller command-line installation. Run `photo-restore models` after reviewing the terms below. `python -m photorestoration` works in place of `photo-restore`. Optional [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) must be available on PATH with English data. On macOS use `brew install tesseract`. On Debian or Ubuntu use `sudo apt install tesseract-ocr`.
+You can also install a downloaded release wheel with `python -m pip install "ai_photo_restoration_assistant-1.7.0-py3-none-any.whl[mcp]"` in a virtual environment. Omit `[mcp]` for a smaller command-line installation. Run `photo-restore models` after reviewing the terms below. `python -m photorestoration` works in place of `photo-restore`. Optional [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) must be available on PATH with English data. On macOS use `brew install tesseract`. On Debian or Ubuntu use `sudo apt install tesseract-ocr`.
 
 ## Processing options
 

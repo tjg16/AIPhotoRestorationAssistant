@@ -108,6 +108,8 @@ def scratch_mask(rgb, rows, protected, reasons=None, advisories=None):
             (reasons if urgent or advisories is None else advisories).append(
                 "possible complex damage"
             )
+        if models.audit.get() is not None:
+            models.audit.get()["damage_boxes"] = review[:20]
         assess.log("Review possible damage boxes x y width height", review[:20])
     # Require visible ridge evidence. Follow connected extreme pixels
     # to bridge small gaps left by either orientation of the detector.
@@ -149,6 +151,16 @@ def scratch_mask(rgb, rows, protected, reasons=None, advisories=None):
                 and not blocked[line > 0].any()
             ):
                 mask[pts] = 255
+    # Bridge short interruptions only along corroborated ridges, never across people or text.
+    for kernel in (
+        np.ones((7, 1), np.uint8),
+        np.ones((1, 7), np.uint8),
+        np.eye(7, dtype=np.uint8),
+        np.fliplr(np.eye(7, dtype=np.uint8)).copy(),
+    ):
+        close = cv.morphologyEx(mask, cv.MORPH_CLOSE, kernel)
+        match = (close > 0) & (blocked == 0) & (prediction > 0.65) & (residual > 12)
+        mask[match] = 255
     if mask.mean() > 255 * 0.008:
         if reasons is not None:
             reasons.append("extensive predicted damage")

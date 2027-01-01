@@ -56,6 +56,10 @@ def create(root):
         no_provenance: bool = False,
         receipt: bool = False,
         resume: bool = False,
+        border: bool = False,
+        reviewer: Literal["auto", "small", "qwen", "off"] = "auto",
+        compact: bool = False,
+        region_gains: tuple[float, float, float] = (1, 1, 1),
         orient: bool = False,
         glare: bool = False,
         stains: bool = False,
@@ -102,6 +106,12 @@ def create(root):
             args.processing = processing
             args.visual_reviewed = visual_reviewed
             args.hold_for_review = True
+            from . import review
+
+            args.border = border
+            args.reviewer = reviewer
+            args.region_gains = list(region_gains)
+            args.compact = compact
             args.brief = True
             args.thorough = thorough
             if mode == "archival" and (colorize or glare or stains):
@@ -109,13 +119,18 @@ def create(root):
             try:
                 dest = run(args)
             except ReviewRequired as exc:
-                return dict(saved=False, review=exc.report)
+                return dict(
+                    saved=False,
+                    review=review.compact(exc.report) if compact else exc.report,
+                )
             except SystemExit as exc:
                 raise ValueError(output.getvalue().splitlines()[-1]) from exc
             return dict(
                 file=dest.relative_to(root).as_posix(),
                 saved=True,
-                review=args.review_report,
+                review=review.compact(args.review_report)
+                if compact
+                else args.review_report,
                 assessment=output.getvalue(),
             )
 

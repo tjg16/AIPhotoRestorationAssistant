@@ -105,9 +105,17 @@ def path(name):
 
 
 def session(name):
+    from . import workers
+    import sys
+
+    return workers.session(name, sys.modules[__name__])
+
+
+def open_session(name):
     opt = ort.SessionOptions()
-    opt.intra_op_num_threads = 5
-    import os, sys
+    opt.intra_op_num_threads = min(5, max(1, (os.cpu_count() or 2) // 2))
+    opt.enable_cpu_mem_arena = False
+    import sys
 
     file = path(name)
     if (
