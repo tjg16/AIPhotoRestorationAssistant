@@ -2,6 +2,12 @@
 
 Version numbers follow [Semantic Versioning](https://semver.org/). Dates are YYYY-MM-DD.
 
+## [1.1.0](https://github.com/tjg16/AIPhotoRestorationAssistant/releases/tag/v1.1.0) (2027-01-01)
+
+- Ask once per restoration job whether to colorize. Both answers produce only one quality-100 JPEG per photo. Use --colorize or --no-colorize for unattended runs.
+- Add verified full DDColor, DDColor Artistic and DeOldify Stable downloads alongside DDColor Tiny. Include color model selection in the CLI, Python API and MCP.
+- Add --thorough to check several damage scales and compare additional treatments on family scans. Automated MCP clients should pass a colorize boolean to avoid a question response.
+
 ## [1.0.0](https://github.com/tjg16/AIPhotoRestorationAssistant/releases/tag/v1.0.0) (2027-01-01)
 
 First standalone release. Earlier local prototypes were unversioned.

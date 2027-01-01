@@ -16,7 +16,25 @@ ROOT = Path(
 )
 HF = "https://huggingface.co/"
 IQA = HF + "86Cao/IQA-ONNX-Models/resolve/2e32ab1ad40c592da9d199f4c7fb8a2383bbae94/"
+COLOR_BASE = (
+    HF + "facefusion/models-3.0.0/resolve/728b9659bd9691bf32cbf7f61af478d94b7ba81e/"
+)
+EXTRA_COLORS = {
+    "ddcolor": (
+        COLOR_BASE + "ddcolor.onnx",
+        "dd6156f056d0690891ef35f9ee87176d4d976ab19bbd36e57d18e841e064d797",
+    ),
+    "artistic": (
+        COLOR_BASE + "ddcolor_artistic.onnx",
+        "adad4b897990d627e139e858e8a6552c1f99e39e49e811d21e8f591803c877f1",
+    ),
+    "deoldify": (
+        COLOR_BASE + "deoldify_stable.onnx",
+        "b1623cecd1bace5966d0364b86920e9a1421a7fd0f55d63604e359e9ab9c4824",
+    ),
+}
 MODELS = {
+    **EXTRA_COLORS,
     "sface": (
         "https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_recognition_sface/face_recognition_sface_2021dec.onnx",
         "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79",
@@ -165,13 +183,47 @@ def repair(rgb, mask):
     return rgb
 
 
-def colorize(rgb):
+def colorize(rgb, model="auto"):
+    """Predict only chroma. Keep the full-resolution lightness of the restoration."""
+    import sys
+
+    if model == "auto":
+        model = next(
+            (
+                k
+                for k in ("ddcolor", "artistic", "color", "deoldify")
+                if filename(k).is_file()
+            ),
+            "color",
+        )
+    if model == "tiny":
+        model = "color"
+    if model not in (*EXTRA_COLORS, "color"):
+        raise ValueError("Unknown color model")
+    if not filename(model).is_file():
+        raise ValueError(f"Install the color model with photo-restore models {model}")
+    print("Inferred color model", model, file=sys.stderr)
     lab = cv.cvtColor(rgb.astype("float32") / 255, cv.COLOR_RGB2Lab)
     gray = cv.resize(lab, (512, 512), interpolation=cv.INTER_AREA)
     gray[:, :, 1:] = 0
     data = cv.cvtColor(gray, cv.COLOR_Lab2RGB).transpose(2, 0, 1)[None]
-    ab = session("color").run(None, {"gray_rgb": data})[0][0].transpose(1, 2, 0)
-    lab[:, :, 1:] = cv.resize(ab, rgb.shape[1::-1], interpolation=cv.INTER_CUBIC)
+    net = session(model)
+    if model == "deoldify":
+        data = data * 255
+    prediction = net.run(None, {net.get_inputs()[0].name: data})[0][0].transpose(
+        1, 2, 0
+    )
+    if not np.isfinite(prediction).all():
+        raise ValueError("Invalid color prediction")
+    if model == "deoldify":
+        prediction = cv.cvtColor(np.clip(prediction / 255, 0, 1), cv.COLOR_RGB2Lab)[
+            :, :, 1:
+        ]
+    if prediction.shape[2] != 2:
+        raise ValueError("Expected two color channels")
+    lab[:, :, 1:] = cv.resize(
+        prediction, rgb.shape[1::-1], interpolation=cv.INTER_CUBIC
+    )
     return pixels(255 * cv.cvtColor(lab, cv.COLOR_Lab2RGB))
 
 

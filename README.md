@@ -1,6 +1,6 @@
 # AI Photo Restoration Assistant
 
-**v1.0.0** · [Releases](https://github.com/tjg16/AIPhotoRestorationAssistant/releases) · [Changelog](CHANGELOG.md) · [Agent instructions](photorestoration/ai-photo-restoration-assistant/SKILL.md) · [MIT](LICENSE)
+**v1.1.0** · [Releases](https://github.com/tjg16/AIPhotoRestorationAssistant/releases) · [Changelog](CHANGELOG.md) · [Agent instructions](photorestoration/ai-photo-restoration-assistant/SKILL.md) · [MIT](LICENSE)
 
 Restore historic family photographs on your own computer. Run it from a terminal, a Python application, an Agent Skills client or a local MCP client. Original files stay untouched. Each successful restoration saves **one quality-100, 4:4:4 sRGB JPEG**. Alternatives are compared in memory. No contact sheets, masks, reports or separate before-and-after files are saved.
 
@@ -15,7 +15,7 @@ Use a 64-bit Python 3.11 or newer with compatible wheels. Python 3.11 or 3.13 is
 ```sh
 git clone https://github.com/tjg16/AIPhotoRestorationAssistant.git
 cd AIPhotoRestorationAssistant
-git switch --detach v1.0.0
+git switch --detach v1.1.0
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install ".[mcp]"
@@ -29,7 +29,7 @@ photo-restore restore "/path/to/scan.tif"
 ```powershell
 git clone https://github.com/tjg16/AIPhotoRestorationAssistant.git
 Set-Location AIPhotoRestorationAssistant
-git switch --detach v1.0.0
+git switch --detach v1.1.0
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install ".[mcp]"
 .\.venv\Scripts\photo-restore.exe doctor
@@ -37,7 +37,38 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\photo-restore.exe restore "C:\Photos\scan.tif"
 ```
 
-You can also install a downloaded release wheel with `python -m pip install "ai_photo_restoration_assistant-1.0.0-py3-none-any.whl[mcp]"` in a virtual environment. Omit `[mcp]` for a smaller command-line installation. Run `photo-restore models` after reviewing the terms below. `python -m photorestoration` works in place of `photo-restore`. Optional [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) must be available on PATH with English data. On macOS use `brew install tesseract`. On Debian or Ubuntu use `sudo apt install tesseract-ocr`.
+You can also install a downloaded release wheel with `python -m pip install "ai_photo_restoration_assistant-1.1.0-py3-none-any.whl[mcp]"` in a virtual environment. Omit `[mcp]` for a smaller command-line installation. Run `photo-restore models` after reviewing the terms below. `python -m photorestoration` works in place of `photo-restore`. Optional [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) must be available on PATH with English data. On macOS use `brew install tesseract`. On Debian or Ubuntu use `sudo apt install tesseract-ocr`.
+
+## Color choice and thorough restoration
+
+When a restoration starts, the assistant asks **Would you like the pictures colorized? (Yes/No)** once for the whole job. Answer **Yes** for estimated color or **No** to retain the existing color or monochrome treatment. No does not convert sepia to black and white. Each source still gets only one JPG. A new job asks again. Supplying an explicit choice skips the question. Inspection, analysis, archival conversion and explicit monochrome runs skip it too.
+
+```sh
+photo-restore batch scans finished --thorough
+photo-restore restore portrait.tif --colorize --color-model ddcolor
+photo-restore restore scan.jpg --no-colorize
+```
+
+For a scripted run supply `--colorize` or `--no-colorize`. Without a response the normal CLI stops before writing. Older noninteractive genealogy callers that close stdin retain existing tones. The Python API accepts `colorize=True` or `False`, `color_model="auto"` and `thorough=True`. API callers handle the user question. The default Python behavior preserves existing tones.
+
+**Choose a local model.** The standard installation includes DDColor Tiny. For full-size inference install the optional weights below. Choose individual names to save space. All three total about 2.83 GB. No model downloads occur during a restoration.
+
+```sh
+photo-restore models ddcolor artistic deoldify
+photo-restore models --verify ddcolor artistic deoldify
+```
+
+| --color-model | When to use |
+|---|---|
+| auto | First installed model in order of ddcolor, artistic, tiny, deoldify. Only one model runs. |
+| ddcolor | Full DDColor, preferred for a variety of family photos. |
+| artistic | DDColor Artistic, an alternative when skin or clothing has an implausible cast. |
+| tiny | Small DDColor variant for limited memory. Installed under the model key color. |
+| deoldify | DeOldify Stable, an alternate approach with different color estimates. |
+
+The models predict chroma using a 512-pixel square input. The engine combines it with the restored full-resolution lightness. Color can bleed across boundaries. Treat colors as interpretations, especially for uniforms and eyes. Use --tint for evidence-based adjustments. A Yes choice applies to every image, including existing color photos. Separate those first if their colors must be preserved.
+
+Use **--thorough** for older scans. The detector checks the original, half and third resolution. Extra candidates include local contrast and NAFNet on eligible images unless deblurring is disabled. This takes longer. Safety checks may still choose a lighter treatment. No automatic face synthesis, enlargement or large tear reconstruction is implied.
 
 ## What happens to a photo
 
@@ -139,7 +170,7 @@ Install the mcp extra. Point an MCP desktop client at the executable in the virt
 }
 ```
 
-Windows uses the Scripts directory and photo-restore-mcp.exe. Use `analyze_photo` with a relative photo path to obtain measurements. Use `restore_photo` with the same path and optional mode, colorize, orient, glare, stains or film settings. The return includes a relative output path and assessment. No arbitrary command execution, downloads, reference lookup or public HTTP listener is exposed. A client with tool permission can restore files under its root. Avoid untrusted shared folders or links. A host may transmit tool messages to its own service. Review host privacy settings before connecting.
+Windows uses the Scripts directory and photo-restore-mcp.exe. Use `analyze_photo` with a relative photo path to obtain measurements. Use `restore_photo` with the same path and a colorize boolean. When unspecified outside archival mode, the tool returns the Yes/No question without saving. Ask once and send the answer for every photo. Optional controls include color_model, thorough, mode, orient, glare, stains and film. The return includes a relative output path and assessment. No arbitrary command execution, downloads, reference lookup or public HTTP listener is exposed. A client with tool permission can restore files under its root. Avoid untrusted shared folders or links. A host may transmit tool messages to its own service. Review host privacy settings before connecting.
 
 ### AI Genealogy Research Assistant
 
@@ -166,7 +197,8 @@ Weights are separate downloads. The [manifest](photorestoration/models.py) lists
 | NAFNet | [GoPro deblurring export](https://huggingface.co/kurzemnieks/nafnet-gopro-onnx) |
 | LaMa | [Masked inpainting](https://huggingface.co/Carve/LaMa-ONNX) |
 | Real-ESRGAN | [Enlargement](https://huggingface.co/bukuroo/RealESRGAN-ONNX) |
-| DDColor | [Color inference](https://huggingface.co/animateoldphotosai/ddcolor-tiny-onnx) |
+| Full color models | [DDColor variants](https://github.com/piddnad/DDColor/blob/master/MODEL_ZOO.md), [DeOldify Stable](https://github.com/jantic/DeOldify) and [FaceFusion ONNX exports](https://huggingface.co/facefusion/models-3.0.0/tree/728b9659bd9691bf32cbf7f61af478d94b7ba81e) |
+| DDColor Tiny | [Color inference](https://huggingface.co/animateoldphotosai/ddcolor-tiny-onnx) |
 | CodeFormer | [Optional face reconstruction](https://huggingface.co/bluefoxcreation/Codeformer-ONNX), S-Lab noncommercial restrictions |
 
 - `photo-restore doctor` shows platform, provider availability, OCR and weight locations. Override the model folder with an absolute `PHOTO_MODELS` environment variable. By default the OS user data directory for AI Photo Restoration is used.
@@ -191,9 +223,10 @@ Run from a checkout with the mcp extra installed.
 python -m unittest discover -s tests -v
 photo-restore benchmark
 python -m tests.check
+python -m tests.color_models
 ```
 
-The first suite and benchmark run without downloaded weights. The last command requires standard models. The benchmark measures PSNR against synthetic scratch and discoloration targets. It cannot certify portrait accuracy. Use nonpersonal fixtures when contributing. Do not submit private photos, paths or family data in issues.
+The first suite and benchmark run without downloaded weights. The last two commands require standard models. The color check also exercises installed optional color models. The benchmark measures PSNR against synthetic scratch and discoloration targets. It cannot certify portrait accuracy. Use nonpersonal fixtures when contributing. Do not submit private photos, paths or family data in issues.
 
 `photo-restore --version` reports the installed version. `photo-restore updates` explicitly checks the latest stable GitHub release and reports available updates. It never silently installs code. For an explicit automated upgrade in a dedicated virtual environment, run `photo-restore updates --install`. It accepts newer stable releases in the same major version only and checks the wheel against GitHub’s SHA-256 asset digest before invoking pip. Major upgrades require manual review. Copied skill instructions remain separate. Review [release notes](CHANGELOG.md), verify the release SHA256SUMS against the wheel or source archive, then upgrade the virtual environment with `python -m pip install --upgrade "PATH_TO_WHEEL[mcp]"` using the actual wheel filename. Reverify models and refresh the skill from the matching release after preserving any local customizations.
 

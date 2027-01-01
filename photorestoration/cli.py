@@ -9,6 +9,34 @@ import pillow_heif, numpy as np
 EXT = {".jpg", ".jpeg", ".png", ".heic", ".heif", ".tif", ".tiff", ".webp", ".bmp"}
 
 
+def choose_color(opts, legacy=False):
+    """Resolve one choice before starting any work or creating a directory."""
+    if opts.inspect or opts.analyze or opts.mode == "archival" or opts.bw:
+        return
+    if opts.colorize is not None:
+        return
+    if opts.tint or opts.color_model != "auto":
+        opts.colorize = True
+        return
+    question = "Would you like the pictures colorized? (Yes/No) "
+    if legacy and sys.stdin.isatty() and not sys.stderr.isatty():
+        # Genealogy 5.1 captures both output streams, but inherits terminal input.
+        with open("CONOUT$" if os.name == "nt" else "/dev/tty", "w") as terminal:
+            print(question, file=terminal, end="", flush=True)
+    else:
+        print(question, file=sys.stderr, end="", flush=True)
+    response = sys.stdin.readline()
+    if legacy and not response and not sys.stdin.isatty():
+        opts.colorize = False
+        return
+    answer = response.strip().casefold()
+    if answer not in ("yes", "y", "no", "n"):
+        parser.error(
+            "Answer Yes or No, or supply --colorize or --no-colorize. No photo written."
+        )
+    opts.colorize = answer in ("yes", "y")
+
+
 def group(command, args):
     p = argparse.ArgumentParser(prog="photo-restore " + command)
     p.add_argument("source", type=Path)
@@ -17,6 +45,7 @@ def group(command, args):
     opts = parser.parse_args(["placeholder", *rest])
     if opts.output or opts.preview or opts.inspect:
         p.error("Use --analyze or specify output directory only")
+    choose_color(opts)
     if command == "batch":
         if a.source.resolve() == a.directory.resolve():
             p.error("Choose a separate directory")
@@ -99,7 +128,9 @@ def main():
         p.add_argument("names", nargs="*")
         a = p.parse_args(argv)
         names = a.names or [
-            n for n in models.MODELS if n != "face" or a.accept_noncommercial
+            n
+            for n in models.MODELS
+            if n not in models.EXTRA_COLORS and (n != "face" or a.accept_noncommercial)
         ]
         if set(names) - models.MODELS.keys():
             p.error("Available models: " + ", ".join(models.MODELS))
@@ -115,11 +146,16 @@ def main():
         a, extra = p.parse_known_args(argv)
         from .genealogy import derivative
 
+        opts = parser.parse_args([str(a.source), *extra])
+        choose_color(opts, legacy=True)
+        if opts.colorize is not None:
+            extra.append("--colorize" if opts.colorize else "--no-colorize")
         print(derivative(a.project, a.source, a.reviewed, extra))
         return
     if cmd != "restore":
         parser.error("Unknown command " + cmd)
     options = parser.parse_args(argv)
+    choose_color(options)
     dest = run(options)
     if dest:
         print(dest)

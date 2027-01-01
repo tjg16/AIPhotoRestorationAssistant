@@ -9,13 +9,13 @@ import sys
 import numpy as np
 
 for name in models.MODELS:
-    if name != "face":
+    if name != "face" and name not in models.EXTRA_COLORS:
         models.path(name)
 runner = [sys.executable, "-m", "photorestoration", "restore"]
 
 
 def run(*args, fail=False):
-    r = subprocess.run([*runner, *args], capture_output=True)
+    r = subprocess.run([*runner, *args, "--no-colorize"], capture_output=True)
     assert bool(r.returncode) == fail, r.stderr
     return r.stdout
 

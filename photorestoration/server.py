@@ -32,13 +32,23 @@ def create(root):
     def restore_photo(
         photo: str,
         mode: Literal["faithful", "archival", "enhanced"] = "faithful",
-        colorize: bool = False,
+        colorize: bool | None = None,
+        color_model: Literal[
+            "auto", "ddcolor", "artistic", "deoldify", "tiny"
+        ] = "auto",
+        thorough: bool = False,
         orient: bool = False,
         glare: bool = False,
         stains: bool = False,
         film: Literal["negative", "positive", "slide"] = "positive",
     ) -> dict:
-        """Save one sibling JPG for a user-selected photo. Never overwrite."""
+        """Ask once per job whether to colorize (Yes/No), then pass the answer as colorize for each photo. Never overwrite."""
+        if colorize is None and mode != "archival":
+            return {
+                "question": "Would you like the pictures colorized? (Yes/No)",
+                "choices": ["Yes", "No"],
+                "saved": False,
+            }
         with lock, contextlib.redirect_stderr(io.StringIO()) as output:
             args = parser.parse_args([str(source(photo))])
             (
@@ -49,6 +59,8 @@ def create(root):
                 args.stains,
                 args.film,
             ) = mode, colorize, orient, glare, stains, film
+            args.color_model = color_model
+            args.thorough = thorough
             if mode == "archival" and (colorize or glare or stains):
                 raise ValueError("Use faithful for repairs")
             try:

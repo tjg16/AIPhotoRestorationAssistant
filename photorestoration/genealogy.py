@@ -48,7 +48,7 @@ def derivative(project, source, reviewed=False, extra=()):
             sha256=digest(dest),
             version=__version__,
             description="Private restored derivative. Review before display. No independent evidence.",
-            colorized=args.colorize,
+            colorized=bool(args.colorize),
             reconstruction=args.mode == "reconstructed",
             review_required=True,
         )

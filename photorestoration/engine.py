@@ -26,7 +26,30 @@ p.add_argument("--mask", type=Path, help="White marks damage in the oriented sou
 p.add_argument("--faces", type=float, default=0, help="CodeFormer blend, 0 to 0.5")
 p.add_argument("--scale", type=int, choices=[1, 2, 4], default=1)
 p.add_argument("--denoise", action="store_true")
-p.add_argument("--colorize", action="store_true")
+color = p.add_mutually_exclusive_group()
+color.add_argument(
+    "--colorize",
+    action="store_true",
+    default=None,
+    help="Yes, infer color for the entire job",
+)
+color.add_argument(
+    "--no-colorize",
+    action="store_false",
+    dest="colorize",
+    default=None,
+    help="No, retain original coloring",
+)
+p.add_argument(
+    "--color-model",
+    choices=("auto", "ddcolor", "artistic", "deoldify", "tiny"),
+    default="auto",
+)
+p.add_argument(
+    "--thorough",
+    action="store_true",
+    help="Check multiple damage scales and compare extra treatments",
+)
 p.add_argument("--bw", action="store_true")
 p.add_argument("--rotate", type=float, default=0, help="Degrees counterclockwise")
 p.add_argument("--crop", nargs=4, type=int, metavar=("LEFT", "TOP", "RIGHT", "BOTTOM"))
@@ -206,7 +229,7 @@ def run(a, region=None):
         if a.analyze:
             return
     if a.colorize:
-        rgb = models.colorize(rgb)
+        rgb = models.colorize(rgb, a.color_model)
     if a.tint:
         rgb = film.palette(rgb, a.tint)
     if protected is not None and protected.any():

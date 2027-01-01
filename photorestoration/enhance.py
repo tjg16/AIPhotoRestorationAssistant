@@ -64,6 +64,22 @@ def damage(a, rows):
     return mask
 
 
+def multiscale_damage(a, rows, mask):
+    # Detect wider defects at scan resolutions where 7 pixels spans very little paper.
+    h, w = mask.shape
+    combined = mask.copy()
+    for factor in (2, 3):
+        if min(h, w) < factor * 240:
+            continue
+        reduced = cv.resize(a, (w // factor, h // factor), interpolation=cv.INTER_AREA)
+        boxes = [np.asarray(r[:4]) / factor for r in rows]
+        extra = damage(reduced, boxes)
+        if cv.countNonZero(extra):
+            full = cv.resize(extra, (w, h), interpolation=cv.INTER_NEAREST)
+            combined = cv.bitwise_or(combined, full)
+    return combined if combined.mean() <= 1.3 else mask
+
+
 def analyze(a):
     b = small(a)
     y = gray(b)
@@ -173,6 +189,8 @@ def restore(a, opt, guard):
         if not opt.no_auto_repair
         else np.zeros(a.shape[:2], np.uint8)
     )
+    if opt.thorough and not opt.no_auto_repair:
+        mask = multiscale_damage(a, guard.all_rows, mask)
     log("Automatic damage pixels", cv.countNonZero(mask))
     if opt.analyze:
         log("Detected faces", len(guard.rows))
@@ -198,7 +216,7 @@ def restore(a, opt, guard):
     ranking.offer("conservative", a)
     normal = tone(balanced, False, noise)
     ranking.offer("faithful", normal, 1)
-    if opt.mode == "enhanced" or contrast < 155:
+    if opt.thorough or opt.mode == "enhanced" or contrast < 155:
         ranking.offer(
             "local contrast",
             tone(balanced, True, noise),
@@ -206,7 +224,7 @@ def restore(a, opt, guard):
         )
     if opt.deblur == "on" or (
         opt.deblur == "auto"
-        and 1 < sharp < 55
+        and (opt.thorough or 1 < sharp < 55)
         and contrast > 50
         and min(a.shape[:2]) >= 128
     ):

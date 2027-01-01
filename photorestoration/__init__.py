@@ -1,6 +1,6 @@
 """Public interface. Model setup and update checks are explicit operations."""
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 
 def restore(source, output=None, **options):

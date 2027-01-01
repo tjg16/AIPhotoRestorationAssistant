@@ -3,12 +3,18 @@ name: ai-photo-restoration-assistant
 description: Restore faded, scratched, torn, noisy or blurry photographs and family scans on the local computer with automatic damage analysis, reference-guided face checks and ranked local treatments. Use for faithful historical photo repair, portrait enhancement, photo colorization, enlargement and print preparation. Deliver one high-quality JPEG per source.
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # AI Photo Restoration Assistant
 
 Use the installed local restoration pipeline for photos the user selects. Keep the source untouched. Save just **one high-quality .jpg per photo**. No extra backup copies, masks, alternate versions, saved previews or reports. Use a separate destination directory for batch work. Return the link and any important caveats in chat. A request for several treatments usually means combine them in that one image. Resolve mutually exclusive requests before saving.
+
+## Ask once at the start
+
+For every new restoration job, before processing, ask **Would you like the pictures colorized? (Yes/No)** Offer Yes and No and wait for the answer. A single answer applies to every photo in the request, across retries, split prints, genealogy calls and separate commands. Never carry an answer to the next job. If the user already specified the treatment, honor it without repeating the question. Inspection, analysis and archival conversion alone need no prompt.
+
+Pass `--colorize` for Yes or `--no-colorize` for No on every CLI call so the terminal never asks twice. No retains the original tone, including sepia. Do not substitute `--bw`. With MCP pass colorize as a boolean. In genealogy assistant 5.1's research.py wrapper pass --colorize only for Yes. For Yes use the best installed default, keep one output and disclose that colors are estimates. Never run multiple file-producing trials.
 
 ## Assess and select
 
@@ -23,6 +29,7 @@ The second command illustrates a final render. Choose actual coordinates from th
 
 ## Automatic workflow
 
+- For historical family scans, especially high-resolution scans or an earlier disappointing result, use `--thorough` with faithful mode. It checks multiple scratch widths and compares local contrast and deblurring even if scan grain makes edges appear sharp. Preserve faces, handwriting and authentic texture. Review selection logs and report significant untreated damage or limited improvements. Do not infer that every model ran or that a clean diagnostic guarantees a good restoration.
 - Default to faithful. Run with `--analyze` when assessing damage, faces, blur, noise, color or a proposed perspective correction before rendering. It writes no files. Use `--inspect` for dimensions only. Analysis and candidate scores go to stderr. They are estimates.
 - The tool detects isolated dust and thin linear defects in quiet areas, excludes detected faces and likely text groups, and fills selected pixels from neighbors. Inspect historically significant detail whenever possible. Use `--no-auto-repair` for stars, inscriptions, lace, fine jewelry, uniforms, documents or ambiguous marks. Broader creases, tears and irregular cracks usually need a deliberate selection.
 - The tool estimates noise and preserves part of the original grain. It compares conservative, faithful, and conditionally stronger contrast or NAFNet deblurring candidates in memory. Enhanced mode includes local contrast even on high-contrast scans. Use `--deblur on` for visible motion blur, `--deblur off` when soft focus is intentional. A requested deblur candidate can lose to a safer treatment. Archival mode skips the restoration pipeline.
@@ -34,7 +41,7 @@ The second command illustrates a final render. Choose actual coordinates from th
 - For isolated dust or scratches use repeated `--stroke X1 Y1 X2 Y2 WIDTH` in full-resolution oriented pixels, or an existing `--mask FILE` of matching dimensions with white damage on black. For a dot use identical endpoints. Keep strokes narrow. Avoid tracing real wrinkles, jewelry, text or hair. Ordinary repair uses neighboring pixels. Use `--mode reconstructed` with a selection for LaMa context filling on broader tears. Check edges and repeated patterns. Large or distant selections can lose precision in its 512 pixel window.
 - Use `--denoise` only for visible noise. Apply `--rotate DEGREES` counterclockwise then `--crop LEFT TOP RIGHT BOTTOM` only when warranted. Repair coordinates precede both. Right and bottom are exclusive.
 - Reserve `--mode reconstructed --faces 0.2` for requested facial reconstruction or clear permission to infer missing facial details. YuNet locates suitable faces and CodeFormer uses 0.95 fidelity with a limited blend across all qualifying faces. For noncommercial use only under the [S-Lab license](https://github.com/sczhou/CodeFormer/blob/master/LICENSE). Avoid if any face should remain unchanged. Compare eyes, age, teeth, facial asymmetry and expression. Skip if uncertain.
-- For requested colorization use `--colorize` (DDColor estimates colors from luminance). Use `--bw` for requested monochrome. For deliberate enlargement use `--scale 2` or `--scale 4` (tiled Real-ESRGAN with Lanczos blending). Check fine lettering, faces and tile boundaries. Explain inferred detail or estimated colors in chat. No model recovers verifiable missing evidence.
+- For requested colorization use `--colorize` (auto prefers full DDColor, then Artistic, Tiny or DeOldify Stable when installed). Use `--bw` for requested monochrome. For deliberate enlargement use `--scale 2` or `--scale 4` (tiled Real-ESRGAN with Lanczos blending). Check fine lettering, faces and tile boundaries. Explain inferred detail or estimated colors in chat. No model recovers verifiable missing evidence.
 - For an exact print use e.g. `--print-size 8 10 --dpi 300` in inches, width first. Fit uses white padding and preserves the entire frame. Crop deliberately first only if authorized for full bleed. DPI alone does not add detail. No print resizing by default.
 
 ## Finish once

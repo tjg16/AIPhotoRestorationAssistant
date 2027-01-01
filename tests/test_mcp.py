@@ -12,6 +12,9 @@ class TestMCP(unittest.IsolatedAsyncioTestCase):
             for d in (root, root.parent):
                 Image.new("RGB", (120, 120)).save(d / "input.png")
             server = create(root)
+            question = await server.call_tool("restore_photo", {"photo": "input.png"})
+            self.assertIn("Yes/No", str(question))
+            self.assertFalse(list(root.glob("*.jpg")))
             with self.assertRaisesRegex(Exception, "inside"):
                 await server.call_tool(
                     "restore_photo", {"photo": "../input.png", "mode": "archival"}

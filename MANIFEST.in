@@ -1,2 +1,3 @@
 include CHANGELOG.md
 include tests/check.py tests/__init__.py
+include tests/color_models.py
