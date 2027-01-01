@@ -1,0 +1,51 @@
+---
+name: ai-photo-restoration-assistant
+description: Restore faded, scratched, torn, noisy or blurry photographs and family scans on the local computer with automatic damage analysis, reference-guided face checks and ranked local treatments. Use for faithful historical photo repair, portrait enhancement, photo colorization, enlargement and print preparation. Deliver one high-quality JPEG per source.
+license: MIT
+metadata:
+  version: "1.0.0"
+---
+
+# AI Photo Restoration Assistant
+
+Use the installed local restoration pipeline for photos the user selects. Keep the source untouched. Save just **one high-quality .jpg per photo**. No extra backup copies, masks, alternate versions, saved previews or reports. Use a separate destination directory for batch work. Return the link and any important caveats in chat. A request for several treatments usually means combine them in that one image. Resolve mutually exclusive requests before saving.
+
+## Assess and select
+
+Use the installed photo-restore command with absolute paths. If absent, locate the project virtual environment. On a Mac with the original installation check ~/Library/Application Support/AI Photo Restoration/venv/bin/photo-restore. See https://github.com/tjg16/AIPhotoRestorationAssistant for setup. Run photo-restore doctor and photo-restore --version for diagnostics.
+
+```sh
+photo-restore restore "/absolute/path/scan.tif" --inspect
+photo-restore restore "/absolute/path/scan.tif" --stroke 82 51 85 117 3
+```
+
+The second command illustrates a final render. Choose actual coordinates from the oriented photograph. Omit strokes unless damage is confirmed. Inspect the supplied photo if already visible. Keep local photos on device unless the user authorizes sending them to a service, including for model-based visual review. For strictly local work rely on local measurements and user-described defects. Never upload a photo for inference by default. Do not modify family trees or publish photos.
+
+## Automatic workflow
+
+- Default to faithful. Run with `--analyze` when assessing damage, faces, blur, noise, color or a proposed perspective correction before rendering. It writes no files. Use `--inspect` for dimensions only. Analysis and candidate scores go to stderr. They are estimates.
+- The tool detects isolated dust and thin linear defects in quiet areas, excludes detected faces and likely text groups, and fills selected pixels from neighbors. Inspect historically significant detail whenever possible. Use `--no-auto-repair` for stars, inscriptions, lace, fine jewelry, uniforms, documents or ambiguous marks. Broader creases, tears and irregular cracks usually need a deliberate selection.
+- The tool estimates noise and preserves part of the original grain. It compares conservative, faithful, and conditionally stronger contrast or NAFNet deblurring candidates in memory. Enhanced mode includes local contrast even on high-contrast scans. Use `--deblur on` for visible motion blur, `--deblur off` when soft focus is intentional. A requested deblur candidate can lose to a safer treatment. Archival mode skips the restoration pipeline.
+- Color balancing estimates highlight casts and possible local yellow stains. It limits corrections on sepia and near-monochrome scans. Use `--balance off` for intentionally warm light, original photographic toning or ambiguous stains. Use `--balance on` only when the cast is clearly unwanted. Protect the original period palette.
+- When the source is a phone capture of a physical print, run `--perspective auto --analyze` and use `--perspective auto` for a convincing print boundary. Use `--perspective on` to require a detected quadrilateral. Check that the boundary is the outer print and includes all people, borders and writing. Otherwise leave perspective off. The order is oriented source, manual repair, perspective, rotation, crop, automatic restoration, optional color and enlargement, then print fit.
+- For a clearer single portrait supplied by the user of the same person, use `--reference "/path/to/portrait.jpg"`. Use only for a single subject in each frame. SFace compares aligned face features in memory to rank candidates and reject excessive changes. No face transfer, identity lookup or stored embeddings. An uncertain reference stops the run. Do not search for references or substitute another person's face.
+- DBCNN scores overall visual quality. Additional checks penalize clipping, halos, texture loss, changes to facial detail and divergence from the source. A detected face at least 42 pixels wide receives a similarity check against the geometrically aligned original, including after JPEG encoding. Smaller or undetected faces lack this check. These are screening heuristics, never proof of identity or historical accuracy. Review all people for unchanged age, skin texture, wrinkles, moles, expression, hair, clothing and insignia. Preserve original text, borders, jewelry and props. Avoid beautification. Disclose meaningful uncertainty. If final checks fail, prefer gentler options and avoid forced synthesis.
+
+- For isolated dust or scratches use repeated `--stroke X1 Y1 X2 Y2 WIDTH` in full-resolution oriented pixels, or an existing `--mask FILE` of matching dimensions with white damage on black. For a dot use identical endpoints. Keep strokes narrow. Avoid tracing real wrinkles, jewelry, text or hair. Ordinary repair uses neighboring pixels. Use `--mode reconstructed` with a selection for LaMa context filling on broader tears. Check edges and repeated patterns. Large or distant selections can lose precision in its 512 pixel window.
+- Use `--denoise` only for visible noise. Apply `--rotate DEGREES` counterclockwise then `--crop LEFT TOP RIGHT BOTTOM` only when warranted. Repair coordinates precede both. Right and bottom are exclusive.
+- Reserve `--mode reconstructed --faces 0.2` for requested facial reconstruction or clear permission to infer missing facial details. YuNet locates suitable faces and CodeFormer uses 0.95 fidelity with a limited blend across all qualifying faces. For noncommercial use only under the [S-Lab license](https://github.com/sczhou/CodeFormer/blob/master/LICENSE). Avoid if any face should remain unchanged. Compare eyes, age, teeth, facial asymmetry and expression. Skip if uncertain.
+- For requested colorization use `--colorize` (DDColor estimates colors from luminance). Use `--bw` for requested monochrome. For deliberate enlargement use `--scale 2` or `--scale 4` (tiled Real-ESRGAN with Lanczos blending). Check fine lettering, faces and tile boundaries. Explain inferred detail or estimated colors in chat. No model recovers verifiable missing evidence.
+- For an exact print use e.g. `--print-size 8 10 --dpi 300` in inches, width first. Fit uses white padding and preserves the entire frame. Crop deliberately first only if authorized for full bleed. DPI alone does not add detail. No print resizing by default.
+
+## Finish once
+
+Use `--preview` with the chosen options for a dry run if needed. It streams base64 JPEG to stdout only. Capture in memory without logging it. When visual review in chat is authorized, pass the captured string to the image display helper as a JPEG data URL. Check for excessive smoothing, changed identities and clipped highlights. Adjust before committing. For a local-only dry run discard stdout.
+
+Run once without preview to create `<stem>-restored.jpg` beside the source or use `-o` for a new destination. For temporary attachments use a durable user-accessible output path. If a destination exists, choose a fresh name. The script verifies JPEG decoding before committing, converts to sRGB, uses quality 100 and 4:4:4 sampling, defaults to 300 dpi and omits original EXIF including GPS. Report a failure rather than silently substituting a cloud service. If local repair is inadequate, an explicitly authorized generative edit can use the imagegen skill. Keep the single JPEG delivery rule and disclose reconstruction.
+
+## Specialized workflows
+
+- Use photo-restore batch INPUT OUTPUT for a directory, or photo-restore split SCAN OUTPUT for separate prints on a uniform backing. Inspect detected rectangles with --analyze. Group options apply to every photo. Avoid applying an individual mask, reference or face index to unrelated people.
+- Use --orient for quarter turns based on upright faces. For a negative or faded slide use --film negative or --film slide. Use --scan PATH repeatedly only for different scans of the same print. --glare attenuates diffuse highlights, --stains reduces localized yellow casts. Clipped detail requires another exposure. --ocr on requires Tesseract. Verify protected writing.
+- For --faces get numbered face boxes via --analyze and choose --face-index N, starting at one from the left. S-Lab noncommercial terms apply. Use PHOTO_NONCOMMERCIAL=1 only after acceptance. For colorization, use reliable dated references, local context, uniforms or documented colors to choose --tint L T R B RED GREEN BLUE regions after geometry. Preserve lightness and disclose estimates. Flag ambiguous repairs for review.
+- For AI Genealogy Research Assistant, read its DIGITAL_ARCHIVE and PRIVACY guides. Only after rights, SSN and privacy review, run photo-restore genealogy PROJECT ORIGINAL --reviewed. Return the printed lineage for the existing inventory. Never promote inferred details to evidence, publish, or edit a tree automatically. See the project README for the API and MCP.

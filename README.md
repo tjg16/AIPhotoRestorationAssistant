@@ -1,0 +1,200 @@
+# AI Photo Restoration Assistant
+
+**v1.0.0** · [Releases](https://github.com/tjg16/AIPhotoRestorationAssistant/releases) · [Changelog](CHANGELOG.md) · [Agent instructions](photorestoration/ai-photo-restoration-assistant/SKILL.md) · [MIT](LICENSE)
+
+Restore historic family photographs on your own computer. Run it from a terminal, a Python application, an Agent Skills client or a local MCP client. Original files stay untouched. Each successful restoration saves **one quality-100, 4:4:4 sRGB JPEG**. Alternatives are compared in memory. No contact sheets, masks, reports or separate before-and-after files are saved.
+
+![Portable test status](https://github.com/tjg16/AIPhotoRestorationAssistant/actions/workflows/test.yml/badge.svg)
+
+## Start here
+
+Use a 64-bit Python 3.11 or newer with compatible wheels. Python 3.11 or 3.13 is recommended for a new installation. Use a local disk with hard-link support, enough space for the virtual environment and about 750 MB for standard weights. Large scans can take several GB of memory. No paid API or account is required.
+
+### macOS and Linux
+
+```sh
+git clone https://github.com/tjg16/AIPhotoRestorationAssistant.git
+cd AIPhotoRestorationAssistant
+git switch --detach v1.0.0
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install ".[mcp]"
+photo-restore doctor
+photo-restore models
+photo-restore restore "/path/to/scan.tif"
+```
+
+### Windows PowerShell
+
+```powershell
+git clone https://github.com/tjg16/AIPhotoRestorationAssistant.git
+Set-Location AIPhotoRestorationAssistant
+git switch --detach v1.0.0
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install ".[mcp]"
+.\.venv\Scripts\photo-restore.exe doctor
+.\.venv\Scripts\photo-restore.exe models
+.\.venv\Scripts\photo-restore.exe restore "C:\Photos\scan.tif"
+```
+
+You can also install a downloaded release wheel with `python -m pip install "ai_photo_restoration_assistant-1.0.0-py3-none-any.whl[mcp]"` in a virtual environment. Omit `[mcp]` for a smaller command-line installation. Run `photo-restore models` after reviewing the terms below. `python -m photorestoration` works in place of `photo-restore`. Optional [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) must be available on PATH with English data. On macOS use `brew install tesseract`. On Debian or Ubuntu use `sudo apt install tesseract-ocr`.
+
+## What happens to a photo
+
+1. Decode the selected source, apply EXIF orientation and convert supported embedded profiles to sRGB. Untagged color uses an sRGB assumption. Select one frame for a multipage scan.
+2. Optionally develop film, register scans, repair a specified area, straighten a photographed print, rotate or crop.
+3. Assess noise, contrast, faces, fine scratches and possible yellow discoloration. Protect detected faces and likely captions during automatic scratch removal. With Tesseract available, preserve recognized text regions through restoration.
+4. Compare eligible treatments in memory using DBCNN, texture, clipping, edge halos and SFace similarity. A conservative treatment may win. Stronger treatment requests can be rejected by these checks. Diagnostics on stderr include the selection and a heuristic review flag. It is not a confidence probability.
+5. Apply requested color and size changes. Decode and check the final JPEG before committing it via a temporary file and an exclusive hard link. The temporary file is removed on normal completion or handled failure. Never replace an existing file. The default name is `scan-restored.jpg`. Use `-o /path/new-name.jpg` for a fresh destination in an existing directory.
+
+JPEG is lossy even at quality 100. Outputs are 8-bit and omit source EXIF, GPS and captions stored as metadata. Retain the original as the archival master. Default density is 300 dpi. Density alone adds no image detail. Supported batch extensions include JPG, JPEG, PNG, HEIC, HEIF, TIFF, TIF, WebP and BMP. Source limit is 80 megapixels, neural enlargement limit is 48 megapixels and print canvas limit is 80 megapixels. Actual codec support depends on installed wheels.
+
+## Choose a treatment
+
+```sh
+photo-restore restore portrait.jpg --inspect
+photo-restore restore portrait.jpg --analyze
+photo-restore restore portrait.jpg --mode faithful
+photo-restore restore print.png --perspective auto --orient --glare --stains
+photo-restore restore negative.tif --film negative --balance on
+photo-restore restore slide.tif --film slide --deblur on
+photo-restore restore exposure1.png --scan exposure2.png --scan exposure3.png
+photo-restore restore torn.jpg --mode reconstructed --stroke 54 80 120 167 4
+photo-restore restore family.tif --colorize --tint 42 65 92 128 48 65 103
+photo-restore restore wedding.jpg --print-size 8 10 --dpi 300
+photo-restore restore --help
+```
+
+| Option | Use |
+|---|---|
+| `--mode faithful` | Default. Moderate tonal and detail correction with adaptive grain retention. |
+| `--mode archival` | Minimal conversion without the learned restoration stages. Works without model downloads. Geometry and film conversion still apply when selected. |
+| `--mode enhanced` | Include stronger local contrast in the comparison. |
+| `--mode reconstructed` | Allows LaMa for selected damage and optional inferred face details. |
+| `--mask FILE`, `--stroke X1 Y1 X2 Y2 WIDTH` | Use a matching white-on-black mask or repeat strokes in oriented input coordinates before geometric edits. Ordinary mode uses neighboring pixels. |
+| `--no-auto-repair`, `--ocr auto/on/off` | Disable automatic defect filling around fine detail. OCR auto falls back to stroke heuristics. On requires Tesseract. Text protection can override deliberate repairs. |
+| `--orient`, `--perspective auto/on/off` | Infer a quarter turn from faces or rectify the outer boundary of a print. Perspective defaults off. On requires a detected quadrilateral. Check borders with --analyze. |
+| `--rotate DEGREES`, `--crop L T R B` | Counterclockwise rotation and crop after rectification and orientation. Right and bottom are exclusive. |
+| `--balance auto/on/off`, `--denoise`, `--deblur auto/on/off` | Adjust cast, noise and eligibility of the NAFNet candidate. |
+| `--glare`, `--stains` | Attenuate diffuse highlights or yellow-brown chroma variation. Cannot see through opaque reflections or reliably separate all mold, stains and real colors. |
+| `--scan PATH` | Repeat for well-overlapping scans of the exact same print. Feature registration rejects uncertain matches. Alternate exposures can replace clipped areas and reduce noise. |
+| `--film negative/slide` | Approximate negative conversion with channel base estimation or faded slide level correction. Use a tightly cropped scan. No scanner-specific film calibration. |
+| `--colorize`, `--bw`, `--tint L T R B R G B` | Choose one color treatment. With colorization, repeat rectangular RGB hints after geometry and before enlargement. Use documented uniforms, date, place or known object colors. The assistant must supply the evidence and coordinates. Colors are estimates. |
+| `--scale 2/4`, `--print-size W H` | Neural enlargement, or fit the entire image into an inch-sized print with white padding. |
+| `--inspect`, `--analyze`, `--preview` | No output file. Inspect dimensions, analyze to stderr, or send a base64 preview to stdout. Avoid logging previews. |
+
+### Portraits and group photos
+
+Use `--reference clearer.jpg` only with one confirmed person in each photo. The reference guides scoring and cannot supply replacement facial features. The detector can miss faces, especially profiles and small people. The original face comparison applies to detections at least 42 pixels wide. Rejecting a match does not establish who anyone is.
+
+Optional CodeFormer use requires review and acceptance of the [S-Lab noncommercial terms](https://huggingface.co/bluefoxcreation/Codeformer-ONNX/blob/main/LICENSE.txt). After accepting, use the following for a noncommercial restoration.
+
+```sh
+photo-restore models face --accept-noncommercial
+photo-restore restore group.jpg --analyze
+PHOTO_NONCOMMERCIAL=1 photo-restore restore group.jpg --mode reconstructed --faces 0.2 --face-index 2
+```
+
+On PowerShell use `$env:PHOTO_NONCOMMERCIAL="1"` for that session. Number eligible boxes from left to right starting at one. Repeat the index for selected faces. Omitting indices considers every eligible face. The blend is capped at 0.5. Each face is checked independently before comparing combined candidates. Review skin texture, expression, age, marks, jewelry and lettering. Never treat generated detail as evidence.
+
+### Batch and multi-photo pages
+
+```sh
+photo-restore batch originals finished --mode faithful
+photo-restore split page.tif prints --analyze
+photo-restore split page.tif prints
+```
+
+Batch scans one directory, skips links and names ending in -restored.jpg, and writes one JPG per supported input to a separate folder. Split expects at least two separate rectangular prints on a uniform contrasting background. Check the boxes first. Each extracted print gets one numbered JPEG. No page copy is made. Touching prints or complex backgrounds may need manual crops. All jobs share the options. A name collision stops the group before processing. Other individual failures return a nonzero exit status and leave successful results in place.
+
+## Use from other AI agents
+
+### Agent Skills
+
+The [skill folder](photorestoration/ai-photo-restoration-assistant) contains instructions and UI metadata. Install the runtime first, then copy the skill into a discovery directory your host supports. For example, use `photo-restore install-skill ~/.agents/skills` or `photo-restore install-skill ~/.codex/skills`. Choose one location. Existing directories are protected. Restart or reload the client and expose the environment's executable on its PATH. A cloud-only chat cannot access a local photo by filename without a connected tool.
+
+### Python API
+
+```python
+from photorestoration import restore
+
+path = restore("scan.png", output="portrait.jpg", mode="faithful", denoise=True)
+print(path)
+```
+
+The return value is an absolute pathlib.Path. Keyword names use underscores in place of CLI hyphens. Pass lists for repeatable options, for example `stroke=[(5, 10, 5, 50, 2)]` and `scan=["second.tif"]`. Handle validation and file errors before retrying. In a service, keep each request in its own process and restrict file access.
+
+### MCP server
+
+Install the mcp extra. Point an MCP desktop client at the executable in the virtual environment. Substitute real absolute paths. Use a dedicated folder containing only authorized images.
+
+```json
+{
+  "mcpServers": {
+    "photo-restoration": {
+      "command": "/absolute/path/.venv/bin/photo-restore-mcp",
+      "args": ["--root", "/absolute/path/approved-photos"]
+    }
+  }
+}
+```
+
+Windows uses the Scripts directory and photo-restore-mcp.exe. Use `analyze_photo` with a relative photo path to obtain measurements. Use `restore_photo` with the same path and optional mode, colorize, orient, glare, stains or film settings. The return includes a relative output path and assessment. No arbitrary command execution, downloads, reference lookup or public HTTP listener is exposed. A client with tool permission can restore files under its root. Avoid untrusted shared folders or links. A host may transmit tool messages to its own service. Review host privacy settings before connecting.
+
+### AI Genealogy Research Assistant
+
+Use both skills together. The bridge follows the 04_Photographs archive convention and does not depend on an account or a modified genealogy checkout.
+
+1. Ask the genealogy agent to review its DIGITAL_ARCHIVE and PRIVACY guides, verify reuse rights, living-person privacy and visible sensitive identifiers including SSNs. Select a permitted master under the project's 04_Photographs directory.
+2. Only after that review, run the command below. The flag is a human or agent attestation, not an OCR guarantee.
+3. Pass the JSON printed to stdout to the genealogy assistant. It contains relative paths, SHA-256 checksums, version and derivative status. Keep the source citation and asset ID. Only update the existing inventory or display record when separately authorized. Never infer a relationship or identity from the output.
+
+```sh
+photo-restore genealogy "/path/Family" "/path/Family/04_Photographs/A012.tif" --reviewed
+```
+
+The only created photo is `04_Photographs/Restored/A012.tif-restored.jpg`. Subdirectories are mirrored under Restored. No sidecar, family tree edit, upload, publication or change to source evidence occurs. Sensitive pixels are not automatically redacted.
+
+## Models, hardware and privacy
+
+Weights are separate downloads. The [manifest](photorestoration/models.py) lists source URLs and SHA-256 digests. Review each provider's terms before downloading or redistributing anything. This project's MIT license covers its original code only. Hashes check file integrity and do not certify training data or licensing.
+
+| Component | Function and source |
+|---|---|
+| YuNet and SFace | [Detection](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) and [similarity](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface) from OpenCV Zoo |
+| DBCNN | [Quality model and external data](https://huggingface.co/86Cao/IQA-ONNX-Models) |
+| NAFNet | [GoPro deblurring export](https://huggingface.co/kurzemnieks/nafnet-gopro-onnx) |
+| LaMa | [Masked inpainting](https://huggingface.co/Carve/LaMa-ONNX) |
+| Real-ESRGAN | [Enlargement](https://huggingface.co/bukuroo/RealESRGAN-ONNX) |
+| DDColor | [Color inference](https://huggingface.co/animateoldphotosai/ddcolor-tiny-onnx) |
+| CodeFormer | [Optional face reconstruction](https://huggingface.co/bluefoxcreation/Codeformer-ONNX), S-Lab noncommercial restrictions |
+
+- `photo-restore doctor` shows platform, provider availability, OCR and weight locations. Override the model folder with an absolute `PHOTO_MODELS` environment variable. By default the OS user data directory for AI Photo Restoration is used.
+- `photo-restore models` installs standard weights. For a smaller default setup use `photo-restore models yunet sface dbcnn_model naf`. Add lama, sr or color for the corresponding effects. The dbcnn_data file is included with dbcnn_model. Use `photo-restore models --verify` for all standard files, or name specific files to verify. If a checksum fails, move the suspect file aside and reinstall the affected model. Never bypass the checks.
+- Model setup and `photo-restore updates` use the network. Restoration uses local models. For an offline computer, transfer a verified environment's weights and compatible wheels through an approved channel. Never place family photos in the source checkout. Tesseract runs locally. Diagnostics may contain paths or bounding boxes. No facial feature database is saved.
+- ONNX Runtime uses the CPU by default, Core ML for supported Apple enlargement sessions and CUDA when a CUDA-enabled runtime reports it. `RESTORE_CPU=1` disables the accelerated ONNX paths. Reporting a provider does not guarantee GPU use for every operator. NVIDIA users should follow [ONNX Runtime's compatibility instructions](https://onnxruntime.ai/docs/execution-providers/CUDA-ExecutionProvider.html) for a matching GPU runtime instead of the CPU wheel. Do not install both in the same environment.
+- Tested locally on Apple Silicon. Portable CI exercises packaging, API, MCP, archival output and synthetic tests on macOS, Windows and Linux. Full model tests require weights and are separate. Performance varies by scan size and provider.
+
+## Troubleshooting
+
+- **Existing destination**. Use a different output path. Automatic replacement and silent renaming are deliberately disabled.
+- **Hard-link error**. Use a local APFS, NTFS or ext4 output directory. Some removable drives, shares and cloud providers lack support.
+- **Face or alignment check failed**. Verify the pair, remove the reference or repeat scan, or use less aggressive treatment. Avoid synthesizing uncertain detail.
+- **Text changed**. Check OCR availability and use --ocr on. Handwriting, small inscriptions and non-English scripts need visual review. Use archival mode if fidelity is paramount.
+- **Low memory**. Work sequentially, omit enlargement or use a smaller working scan. Keep the original. Restore losslessly captured scans when possible.
+
+## Testing, releases and maintenance
+
+Run from a checkout with the mcp extra installed.
+
+```sh
+python -m unittest discover -s tests -v
+photo-restore benchmark
+python -m tests.check
+```
+
+The first suite and benchmark run without downloaded weights. The last command requires standard models. The benchmark measures PSNR against synthetic scratch and discoloration targets. It cannot certify portrait accuracy. Use nonpersonal fixtures when contributing. Do not submit private photos, paths or family data in issues.
+
+`photo-restore --version` reports the installed version. `photo-restore updates` explicitly checks the latest stable GitHub release and reports available updates. It never silently installs code. Review [release notes](CHANGELOG.md), verify the release SHA256SUMS against the wheel or source archive, then upgrade the virtual environment with `python -m pip install --upgrade "PATH_TO_WHEEL[mcp]"` using the actual wheel filename. Reverify models and refresh the skill from the matching release after preserving any local customizations.
+
+Maintainers use [Semantic Versioning](https://semver.org/). Breaking interface changes increment major, compatible features increment minor and fixes increment patch. Update the version in photorestoration/__init__.py, the skill metadata, this README and CHANGELOG.md together. Package metadata reads the Python version. Run tests, build with `python -m build`, verify the wheel outside the checkout, then tag the tested commit as vMAJOR.MINOR.PATCH and publish the wheel, source distribution and SHA256SUMS on GitHub Releases. Never move a published tag. Corrections get a new release.

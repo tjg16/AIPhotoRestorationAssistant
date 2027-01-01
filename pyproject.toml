@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ai-photo-restoration-assistant"
+dynamic = ["version"]
+description = "Offline family photo restoration for agents and people"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = [
+ "numpy>=1.26,<3", "opencv-python-headless>=4.10,<6", "pillow>=11.2,<14",
+ "pillow-heif>=0.22,<2", "onnxruntime>=1.20,<2", "platformdirs>=4,<5",
+ "packaging>=24", "certifi>=2025.1"
+]
+
+[project.optional-dependencies]
+mcp = ["mcp>=1.12,<2"]
+
+[project.scripts]
+photo-restore = "photorestoration.cli:main"
+photo-restore-mcp = "photorestoration.server:main"
+
+[project.urls]
+Repository = "https://github.com/tjg16/AIPhotoRestorationAssistant"
+
+[tool.setuptools.dynamic]
+version = {attr = "photorestoration.__version__"}
+
+[tool.setuptools]
+packages = ["photorestoration"]
+
+[tool.setuptools.package-data]
+photorestoration = ["ai-photo-restoration-assistant/SKILL.md", "ai-photo-restoration-assistant/agents/openai.yaml"]
