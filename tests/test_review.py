@@ -52,7 +52,7 @@ class Review(unittest.TestCase):
             ),
             patch.object(enhance, "restore", side_effect=lambda a, *_: a),
         ):
-            guard.return_value.rows = []
+            guard.return_value.rows = guard.return_value.all_rows = []
             p = Path(tmp) / "scan.png"
             Image.fromarray(a).save(p)
             dest = restore(p, remove_mark=[(30, 19, 30, 81, 5)], rotate=90)
