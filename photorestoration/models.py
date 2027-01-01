@@ -198,6 +198,11 @@ def colorize(rgb, model="auto"):
         )
     if model == "tiny":
         model = "color"
+    blend = model == "blend"
+    if blend:
+        model = "ddcolor"
+        if not filename("artistic").is_file():
+            raise ValueError("Blend requires both ddcolor and artistic")
     if model not in (*EXTRA_COLORS, "color"):
         raise ValueError("Unknown color model")
     if not filename(model).is_file():
@@ -213,6 +218,13 @@ def colorize(rgb, model="auto"):
     prediction = net.run(None, {net.get_inputs()[0].name: data})[0][0].transpose(
         1, 2, 0
     )
+    if blend:
+        print("Blending with DDColor Artistic", file=sys.stderr)
+        alternate = session("artistic")
+        other = alternate.run(None, {alternate.get_inputs()[0].name: data})[0][
+            0
+        ].transpose(1, 2, 0)
+        prediction = 0.55 * prediction + 0.45 * other
     if not np.isfinite(prediction).all():
         raise ValueError("Invalid color prediction")
     if model == "deoldify":

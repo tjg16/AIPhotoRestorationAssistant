@@ -95,3 +95,50 @@ def doctor():
     print("Weights", models.ROOT)
     for k in models.MODELS:
         print(k, "present" if models.filename(k).is_file() else "missing")
+
+
+WEIGHT_BYTES = dict(
+    yunet=232589,
+    sface=38696353,
+    naf=272006531,
+    dbcnn_model=102172,
+    dbcnn_data=61276160,
+    lama=208044816,
+    face=376821950,
+    sr=67160311,
+    color=135602344,
+    ddcolor=980103562,
+    artistic=980103562,
+    deoldify=873387235,
+)
+
+
+def preflight(names):
+    """Inventory requested weights without touching the network or photos."""
+    selected = set(names)
+    if "dbcnn_model" in selected:
+        selected.add("dbcnn_data")
+    report = {
+        "folder": str(models.ROOT),
+        "verified": [],
+        "damaged": [],
+        "missing": [],
+        "replacement_bytes": 0,
+        "download_bytes": 0,
+        "ocr_available": bool(shutil.which("tesseract")),
+    }
+    for name in sorted(selected):
+        url, digest = models.MODELS[name]
+        file = models.filename(name)
+        if not file.exists():
+            report["missing"].append(
+                dict(model=name, url=url, bytes=WEIGHT_BYTES[name])
+            )
+            report["download_bytes"] += WEIGHT_BYTES[name]
+        else:
+            with file.open("rb") as f:
+                valid = hashlib.file_digest(f, "sha256").hexdigest() == digest
+            if not valid:
+                report["replacement_bytes"] += WEIGHT_BYTES[name]
+            report["verified" if valid else "damaged"].append(name)
+    return report

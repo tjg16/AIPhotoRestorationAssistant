@@ -2,6 +2,13 @@
 
 Version numbers follow [Semantic Versioning](https://semver.org/). Dates are YYYY-MM-DD.
 
+## [1.2.0](https://github.com/tjg16/AIPhotoRestorationAssistant/releases/tag/v1.2.0) (2027-01-01)
+
+- Guide agents through checking installed tools, download consent, authentic faces, later marks and known colors. Add offline model preflight with sizes and checksum checks.
+- Repair separate LaMa regions independently. Allow approved annotation strokes to override OCR only in the selected pixels.
+- Normalize estimated color, blend DDColor and Artistic on request and adjust color strength with protection for detected faces. Use --colorize --color-strength 2 for vivid results.
+- Expose localized repairs, color hints and strength to MCP clients. Keep one high-quality JPEG per photo.
+
 ## [1.1.0](https://github.com/tjg16/AIPhotoRestorationAssistant/releases/tag/v1.1.0) (2027-01-01)
 
 - Ask once per restoration job whether to colorize. Both answers produce only one quality-100 JPEG per photo. Use --colorize or --no-colorize for unattended runs.

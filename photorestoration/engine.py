@@ -5,7 +5,7 @@ from PIL import Image, ImageOps, ImageCms
 import pillow_heif
 import cv2 as cv
 import numpy as np
-from . import models, assess, enhance, film
+from . import models, assess, enhance, film, finish
 
 p = argparse.ArgumentParser(description="One local JPEG per photo. No overwrite.")
 p.add_argument("source", type=Path)
@@ -21,6 +21,23 @@ p.add_argument(
     nargs=5,
     type=int,
     metavar=("X1", "Y1", "X2", "Y2", "WIDTH"),
+)
+p.add_argument(
+    "--remove-mark",
+    nargs=5,
+    action="append",
+    type=int,
+    metavar=("X1", "Y1", "X2", "Y2", "WIDTH"),
+    help="Remove an approved later annotation, overriding OCR only inside the selection",
+)
+p.add_argument(
+    "--color-strength",
+    type=float,
+    default=1.0,
+    help="Estimated color strength, 0.5 to 2.5 (1 standard, 1.5 rich, 2 vivid)",
+)
+p.add_argument(
+    "--raw-color", action="store_true", help="Skip normalization of estimated colors"
 )
 p.add_argument("--mask", type=Path, help="White marks damage in the oriented source")
 p.add_argument("--faces", type=float, default=0, help="CodeFormer blend, 0 to 0.5")
@@ -42,7 +59,7 @@ color.add_argument(
 )
 p.add_argument(
     "--color-model",
-    choices=("auto", "ddcolor", "artistic", "deoldify", "tiny"),
+    choices=("auto", "blend", "ddcolor", "artistic", "deoldify", "tiny"),
     default="auto",
 )
 p.add_argument(
@@ -100,9 +117,11 @@ def run(a, region=None):
         )
     if a.face_index and not a.faces:
         raise ValueError("Specify --faces for individual restoration")
+    if not 0.5 <= a.color_strength <= 2.5 or (a.color_strength != 1 and not a.colorize):
+        raise ValueError("Use --colorize with strength between 0.5 and 2.5")
     if a.tint and not a.colorize:
         raise ValueError("Use --colorize with --tint")
-    if a.mode == "archival" and (a.glare or a.stains or a.scan):
+    if a.mode == "archival" and (a.glare or a.stains or a.scan or a.remove_mark):
         raise ValueError("Choose faithful for repairs")
     dest = a.output or a.source.with_name(a.source.stem + "-restored.jpg")
     if dest.suffix.lower() != ".jpg" or (
@@ -163,7 +182,22 @@ def run(a, region=None):
     )
     w, h = im.size
     original = rgb
-    if a.mask or a.stroke:
+    marks = None
+    if a.remove_mark:
+        marks = np.zeros((h, w), np.uint8)
+        for x, y, u, v, t in a.remove_mark:
+            if not (
+                0 <= x < w
+                and 0 <= u < w
+                and 0 <= y < h
+                and 0 <= v < h
+                and 1 <= t <= max(w, h)
+            ):
+                p.error("Invalid removal coordinates")
+            cv.line(marks, (x, y), (u, v), 255, t)
+        if marks.mean() > 255 * 0.1:
+            p.error("Use precise selections for added marks")
+    if a.mask or a.stroke or a.remove_mark:
         rgb = rgb.copy()
         mask = np.zeros((h, w), np.uint8)
         if a.mask:
@@ -181,10 +215,12 @@ def run(a, region=None):
             ):
                 p.error("Invalid stroke")
             cv.line(mask, (x, y), (u, v), 255, t)
+        if marks is not None:
+            mask = cv.bitwise_or(mask, marks)
         if not np.any(mask) or mask.mean() > 255 * 0.4:
             p.error("Check damage selection")
         if a.mode == "reconstructed":
-            rgb = models.repair(rgb, mask)
+            rgb = finish.repair_regions(rgb, mask, models.repair)
         else:
             rgb = cv.inpaint(rgb, mask, 3, cv.INPAINT_TELEA)
     turns = film.orient(original) if a.orient else 0
@@ -223,13 +259,31 @@ def run(a, region=None):
         if a.analyze:
             assess.log("Face boxes", [r[:4].astype(int).tolist() for r in guard.rows])
         protected = film.text_mask(source, a.ocr)
+        if marks is not None:
+            selected = geometry(cv.cvtColor(marks, cv.COLOR_GRAY2RGB))[:, :, 0] > 127
+            if a.rotate:
+                # White padding from the RGB rotation is outside the original.
+                selected &= (
+                    geometry(cv.cvtColor(255 - marks, cv.COLOR_GRAY2RGB))[:, :, 0] < 128
+                )
+            protected[selected] = 0
+            assess.log("Approved annotation pixels", int(selected.sum()))
         if a.glare or a.stains:
             rgb = film.clean(rgb, guard.all_rows, protected, a.glare, a.stains)
         rgb = enhance.restore(rgb, a, guard)
         if a.analyze:
             return
     if a.colorize:
+        light = None
+        if not a.raw_color:
+            light = cv.cvtColor(rgb.astype("float32") / 255, cv.COLOR_RGB2Lab)[
+                :, :, 0
+            ].copy()
         rgb = models.colorize(rgb, a.color_model)
+        if not a.raw_color:
+            rgb = finish.normalize(rgb, guard.all_rows, light)
+            assess.log("Normalized inferred color using original lightness")
+        rgb = finish.vibrance(rgb, guard.all_rows, a.color_strength)
     if a.tint:
         rgb = film.palette(rgb, a.tint)
     if protected is not None and protected.any():

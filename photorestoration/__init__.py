@@ -1,6 +1,6 @@
 """Public interface. Model setup and update checks are explicit operations."""
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 
 
 def restore(source, output=None, **options):
@@ -23,7 +23,7 @@ def restore(source, output=None, **options):
         if value is True:
             argv.append(switch)
             continue
-        repeated = key in ("stroke", "tint", "scan", "face_index")
+        repeated = key in ("stroke", "tint", "scan", "face_index", "remove_mark")
         for item in value if repeated else [value]:
             argv.append(switch)
             argv.extend(map(str, item if isinstance(item, (list, tuple)) else [item]))

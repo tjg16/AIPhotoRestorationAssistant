@@ -31,18 +31,22 @@ def create(root):
     @service.tool()
     def restore_photo(
         photo: str,
-        mode: Literal["faithful", "archival", "enhanced"] = "faithful",
+        mode: Literal["faithful", "archival", "enhanced", "reconstructed"] = "faithful",
         colorize: bool | None = None,
         color_model: Literal[
-            "auto", "ddcolor", "artistic", "deoldify", "tiny"
+            "auto", "blend", "ddcolor", "artistic", "deoldify", "tiny"
         ] = "auto",
+        color_strength: float = 1.0,
+        stroke: list[tuple[int, int, int, int, int]] | None = None,
+        remove_mark: list[tuple[int, int, int, int, int]] | None = None,
+        tint: list[tuple[int, int, int, int, int, int, int]] | None = None,
         thorough: bool = False,
         orient: bool = False,
         glare: bool = False,
         stains: bool = False,
         film: Literal["negative", "positive", "slide"] = "positive",
     ) -> dict:
-        """Ask once per job whether to colorize (Yes/No), then pass the answer as colorize for each photo. Never overwrite."""
+        """Ask once per job whether to colorize (Yes/No), then pass the answer as colorize for each photo. Keep faces authentic. Confirm later marks before remove_mark (x1,y1,x2,y2,width). Ask for known colors before tint (left,top,right,bottom,R,G,B). Never overwrite."""
         if colorize is None and mode != "archival":
             return {
                 "question": "Would you like the pictures colorized? (Yes/No)",
@@ -60,6 +64,8 @@ def create(root):
                 args.film,
             ) = mode, colorize, orient, glare, stains, film
             args.color_model = color_model
+            args.color_strength = color_strength
+            args.stroke, args.remove_mark, args.tint = stroke, remove_mark, tint
             args.thorough = thorough
             if mode == "archival" and (colorize or glare or stains):
                 raise ValueError("Use faithful for repairs")

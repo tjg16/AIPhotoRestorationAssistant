@@ -19,6 +19,13 @@ with tempfile.TemporaryDirectory() as tmp:
         result = models.colorize(np.repeat(a[:, :, None], 3, 2), name)
         assert result.shape == (256, 256, 3)
         print(name, "passed")
+    if all(models.filename(n).is_file() for n in ("ddcolor", "artistic")):
+        assert models.colorize(np.repeat(a[:, :, None], 3, 2), "blend").shape == (
+            256,
+            256,
+            3,
+        )
+        print("blend passed")
     for choice in ("Yes", "No"):
         dest = root / choice
         result = subprocess.run(

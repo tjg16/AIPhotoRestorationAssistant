@@ -45,6 +45,8 @@ def group(command, args):
     opts = parser.parse_args(["placeholder", *rest])
     if opts.output or opts.preview or opts.inspect:
         p.error("Use --analyze or specify output directory only")
+    if opts.remove_mark:
+        p.error("Use --remove-mark on individual photographs only")
     choose_color(opts)
     if command == "batch":
         if a.source.resolve() == a.directory.resolve():
@@ -91,13 +93,34 @@ def main():
     argv = sys.argv[1:]
     if not argv or argv[0] in ("-h", "--help"):
         print(
-            "photo-restore {restore,batch,split,genealogy,models,doctor,updates,benchmark,install-skill} ..."
+            "photo-restore {restore,batch,split,genealogy,preflight,models,doctor,updates,benchmark,install-skill} ..."
         )
         print("Run photo-restore restore --help for image options.")
         return
     cmd = argv.pop(0)
     if cmd == "--version":
         print(__version__)
+        return
+    if cmd == "preflight":
+        import json
+
+        p = argparse.ArgumentParser(prog="photo-restore preflight")
+        p.add_argument(
+            "names",
+            nargs="*",
+            help="Requested model keys. Default covers thorough processing, LaMa and full DDColor.",
+        )
+        names = p.parse_args(argv).names or [
+            "yunet",
+            "sface",
+            "naf",
+            "dbcnn_model",
+            "lama",
+            "ddcolor",
+        ]
+        if set(names) - models.MODELS.keys():
+            p.error("Unknown model")
+        print(json.dumps(setup.preflight(names), indent=2))
         return
     if cmd == "doctor":
         setup.doctor()
