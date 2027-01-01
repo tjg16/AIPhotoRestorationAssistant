@@ -22,18 +22,62 @@ class ColorChoice(unittest.TestCase):
                 decisions = []
 
                 def record(args, box):
-                    decisions.append(args.colorize)
+                    decisions.append((args.colorize, args.color_strength))
 
                 with (
                     patch.object(cli, "run", record),
-                    patch.object(sys, "stdin", io.StringIO(answer + "\n")),
+                    patch.object(sys, "stdin", io.StringIO(answer + "\nRich\n")),
                     patch.object(sys, "stderr", io.StringIO()) as out,
                 ):
                     self.assertEqual(
                         cli.group("batch", [str(root), str(root / answer)]), 0
                     )
-                    self.assertEqual(decisions, [expected, expected])
+                    self.assertEqual(
+                        decisions, [(expected, 1.5 if expected else None)] * 2
+                    )
+                    self.assertEqual(
+                        out.getvalue().count(cli.LEVEL_QUESTION), int(expected)
+                    )
                     self.assertEqual(out.getvalue().count("Yes/No"), 1)
+
+    def test_levels(self):
+        for answer, value in [
+            ("", "2"),
+            ("Vivid", "2"),
+            ("Natural", "1"),
+            ("1.5", "1.5"),
+            ("Maximum", "2.5"),
+        ]:
+            args = parser.parse_args(["input.jpg"])
+            with (
+                patch.object(sys, "stdin", io.StringIO("Yes\n" + answer + "\n")),
+                patch.object(sys, "stderr", io.StringIO()) as out,
+            ):
+                cli.choose_color(args)
+                self.assertIn("Vivid recommended", out.getvalue())
+                self.assertEqual(args.color_strength, float(value))
+        for response in ("yes\n", "yes\nunknown\n"):
+            with (
+                patch.object(sys, "stdin", io.StringIO(response)),
+                patch.object(sys, "stderr", io.StringIO()),
+                self.assertRaises(SystemExit),
+            ):
+                cli.choose_color(parser.parse_args(["input.jpg"]))
+
+    def test_genealogy_strength(self):
+        with (
+            patch.object(
+                sys,
+                "argv",
+                ["photo-restore", "genealogy", "root", "scan.png", "--reviewed"],
+            ),
+            patch.object(sys, "stdin", io.StringIO("Yes\nMaximum\n")),
+            patch("photorestoration.genealogy.derivative") as derivative,
+        ):
+            cli.main()
+            self.assertEqual(
+                derivative.call_args.args[-1], ["--colorize", "--color-strength", "2.5"]
+            )
 
     def test_cli_choice(self):
         for option, expected in [

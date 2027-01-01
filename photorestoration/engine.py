@@ -33,8 +33,7 @@ p.add_argument(
 p.add_argument(
     "--color-strength",
     type=float,
-    default=1.0,
-    help="Estimated color strength, 0.5 to 2.5 (1 standard, 1.5 rich, 2 vivid)",
+    help="Color strength, 0.5 to 2.5 (1 Natural, 1.5 Rich, 2 Vivid recommended, 2.5 Maximum)",
 )
 p.add_argument(
     "--raw-color", action="store_true", help="Skip normalization of estimated colors"
@@ -117,6 +116,8 @@ def run(a, region=None):
         )
     if a.face_index and not a.faces:
         raise ValueError("Specify --faces for individual restoration")
+    if a.color_strength is None:
+        a.color_strength = 1.0
     if not 0.5 <= a.color_strength <= 2.5 or (a.color_strength != 1 and not a.colorize):
         raise ValueError("Use --colorize with strength between 0.5 and 2.5")
     if a.tint and not a.colorize:

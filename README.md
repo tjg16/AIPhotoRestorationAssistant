@@ -1,6 +1,6 @@
 # AI Photo Restoration Assistant
 
-**v1.2.0** · [Releases](https://github.com/tjg16/AIPhotoRestorationAssistant/releases) · [Changelog](CHANGELOG.md) · [Agent instructions](photorestoration/ai-photo-restoration-assistant/SKILL.md) · [MIT](LICENSE)
+**v1.3.0** · [Releases](https://github.com/tjg16/AIPhotoRestorationAssistant/releases) · [Changelog](CHANGELOG.md) · [Agent instructions](photorestoration/ai-photo-restoration-assistant/SKILL.md) · [MIT](LICENSE)
 
 Restore historic family photographs on your own computer. Run it from a terminal, a Python application, an Agent Skills client or a local MCP client. Original files stay untouched. Each successful restoration saves **one quality-100, 4:4:4 sRGB JPEG**. Alternatives are compared in memory. No contact sheets, masks, reports or separate before-and-after files are saved.
 
@@ -15,7 +15,7 @@ Use a 64-bit Python 3.11 or newer with compatible wheels. Python 3.11 or 3.13 is
 ```sh
 git clone https://github.com/tjg16/AIPhotoRestorationAssistant.git
 cd AIPhotoRestorationAssistant
-git switch --detach v1.2.0
+git switch --detach v1.3.0
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install ".[mcp]"
@@ -29,7 +29,7 @@ photo-restore restore "/path/to/scan.tif"
 ```powershell
 git clone https://github.com/tjg16/AIPhotoRestorationAssistant.git
 Set-Location AIPhotoRestorationAssistant
-git switch --detach v1.2.0
+git switch --detach v1.3.0
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install ".[mcp]"
 .\.venv\Scripts\photo-restore.exe doctor
@@ -37,23 +37,23 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\photo-restore.exe restore "C:\Photos\scan.tif"
 ```
 
-You can also install a downloaded release wheel with `python -m pip install "ai_photo_restoration_assistant-1.2.0-py3-none-any.whl[mcp]"` in a virtual environment. Omit `[mcp]` for a smaller command-line installation. Run `photo-restore models` after reviewing the terms below. `python -m photorestoration` works in place of `photo-restore`. Optional [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) must be available on PATH with English data. On macOS use `brew install tesseract`. On Debian or Ubuntu use `sudo apt install tesseract-ocr`.
+You can also install a downloaded release wheel with `python -m pip install "ai_photo_restoration_assistant-1.3.0-py3-none-any.whl[mcp]"` in a virtual environment. Omit `[mcp]` for a smaller command-line installation. Run `photo-restore models` after reviewing the terms below. `python -m photorestoration` works in place of `photo-restore`. Optional [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) must be available on PATH with English data. On macOS use `brew install tesseract`. On Debian or Ubuntu use `sudo apt install tesseract-ocr`.
 
 ## Color choice and thorough restoration
 
-When a restoration starts, the assistant asks **Would you like the pictures colorized? (Yes/No)** once for the whole job. Answer **Yes** for estimated color or **No** to retain the existing color or monochrome treatment. No does not convert sepia to black and white. Each source still gets only one JPG. A new job asks again. Supplying an explicit choice skips the question. Inspection, analysis, archival conversion and explicit monochrome runs skip it too.
+When a restoration starts, the assistant asks **Would you like the pictures colorized? (Yes/No)** once for the whole job. Answer **Yes** for estimated color or **No** to retain the existing color or monochrome treatment. No does not convert sepia to black and white. After **Yes**, the assistant asks **What level of colorization would you like?** Choose **Vivid (recommended, 2.0)**, Natural (1.0), Rich (1.5) or Maximum (2.5). In the terminal enter a name or strength, or press Enter for Vivid. No skips this step. Your choice applies to the entire job. Each source still gets only one JPG. A new job asks again. Supplying an explicit choice skips the question. Inspection, analysis, archival conversion and explicit monochrome runs skip it too.
 
 ```sh
 photo-restore batch scans finished --thorough
-photo-restore restore portrait.tif --colorize --color-model ddcolor
+photo-restore restore portrait.tif --colorize --color-strength 2 --color-model ddcolor
 photo-restore restore scan.jpg --no-colorize
 ```
 
-For a scripted run supply `--colorize` or `--no-colorize`. Without a response the normal CLI stops before writing. Older noninteractive genealogy callers that close stdin retain existing tones. The Python API accepts `colorize=True` or `False`, `color_model="auto"` and `thorough=True`. API callers handle the user question. The default Python behavior preserves existing tones.
+For a scripted run supply `--colorize --color-strength 2` for Vivid or `--no-colorize` to preserve tones. Noninteractive commands using only `--colorize` retain strength 1.0 for compatibility. Scripts piping Yes to the question must also send the level on a second line. Without a response the normal CLI stops before writing. Older noninteractive genealogy callers that close stdin retain existing tones. The Python API accepts `colorize=True` or `False`, `color_model="auto"` and `thorough=True`. API callers handle the user question. The default Python behavior preserves existing tones.
 
 ### Guided review
 
-The installed agent skill checks the local environment and asks before downloading missing software. It groups relevant questions about soft faces, later marks and real colors, using details from the selected photos when you authorize visual review. Keep faces authentic by default. Identify additions such as arrows separately from dates or signatures. Describe known colors in your own words or let the assistant estimate them. Share previews in chat only if you are comfortable sending them to your AI provider. The standalone CLI asks only the colorization question. Other agents should follow the [skill interview](photorestoration/ai-photo-restoration-assistant/SKILL.md) and pass each decision explicitly.
+The installed agent skill checks the local environment and asks before downloading missing software. It groups relevant questions about soft faces, later marks and real colors, using details from the selected photos when you authorize visual review. Keep faces authentic by default. Identify additions such as arrows separately from dates or signatures. Describe known colors in your own words or let the assistant estimate them. Share previews in chat only if you are comfortable sending them to your AI provider. The standalone CLI handles the Yes/No and level questions. Other agents should follow the [skill interview](photorestoration/ai-photo-restoration-assistant/SKILL.md) and pass each decision explicitly.
 
 ```sh
 photo-restore preflight
@@ -189,7 +189,7 @@ Install the mcp extra. Point an MCP desktop client at the executable in the virt
 }
 ```
 
-Windows uses the Scripts directory and photo-restore-mcp.exe. Use `analyze_photo` with a relative photo path to obtain measurements. Use `restore_photo` with the same path and a colorize boolean. When unspecified outside archival mode, the tool returns the Yes/No question without saving. Ask once and send the answer for every photo. Optional controls include color_model, color_strength, stroke, remove_mark, tint (use lists of coordinate rows for each selection type), thorough, mode, orient, glare, stains and film. The return includes a relative output path and assessment. No arbitrary command execution, downloads, reference lookup or public HTTP listener is exposed. A client with tool permission can restore files under its root. Avoid untrusted shared folders or links. A host may transmit tool messages to its own service. Review host privacy settings before connecting.
+Windows uses the Scripts directory and photo-restore-mcp.exe. Use `analyze_photo` with a relative photo path to obtain measurements. Use `restore_photo` with the same path and a colorize boolean. When unspecified outside archival mode, the tool returns the Yes/No question without saving. With colorize=true and no strength, the tool returns a second question with a recommended level and a strengths mapping before saving. Ask once and send the answers for every photo, for example `colorize=true` and `color_strength=2.0` for Vivid. Optional controls include color_model, color_strength, stroke, remove_mark, tint (use lists of coordinate rows for each selection type), thorough, mode, orient, glare, stains and film. The return includes a relative output path and assessment. No arbitrary command execution, downloads, reference lookup or public HTTP listener is exposed. A client with tool permission can restore files under its root. Avoid untrusted shared folders or links. A host may transmit tool messages to its own service. Review host privacy settings before connecting.
 
 ### AI Genealogy Research Assistant
 

@@ -14,6 +14,11 @@ class TestMCP(unittest.IsolatedAsyncioTestCase):
             server = create(root)
             question = await server.call_tool("restore_photo", {"photo": "input.png"})
             self.assertIn("Yes/No", str(question))
+            levels = await server.call_tool(
+                "restore_photo", {"photo": "input.png", "colorize": True}
+            )
+            for name in ("Vivid", "Natural", "Rich", "Maximum", "recommended"):
+                self.assertIn(name, str(levels))
             self.assertFalse(list(root.glob("*.jpg")))
             with self.assertRaisesRegex(Exception, "inside"):
                 await server.call_tool(

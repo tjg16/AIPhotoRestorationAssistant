@@ -39,7 +39,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 "--deblur",
                 "off",
             ],
-            input=choice + "\n",
+            input=choice + ("\nVivid\n" if choice == "Yes" else "\n"),
             capture_output=True,
             text=True,
         )

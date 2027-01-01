@@ -4,7 +4,7 @@ from pathlib import Path
 import argparse, contextlib, io, threading
 from typing import Literal
 from mcp.server.fastmcp import FastMCP
-from .cli import EXT
+from .cli import EXT, LEVELS, LEVEL_QUESTION
 from .engine import parser, run
 
 
@@ -36,7 +36,7 @@ def create(root):
         color_model: Literal[
             "auto", "blend", "ddcolor", "artistic", "deoldify", "tiny"
         ] = "auto",
-        color_strength: float = 1.0,
+        color_strength: float | None = None,
         stroke: list[tuple[int, int, int, int, int]] | None = None,
         remove_mark: list[tuple[int, int, int, int, int]] | None = None,
         tint: list[tuple[int, int, int, int, int, int, int]] | None = None,
@@ -46,13 +46,21 @@ def create(root):
         stains: bool = False,
         film: Literal["negative", "positive", "slide"] = "positive",
     ) -> dict:
-        """Ask once per job whether to colorize (Yes/No), then pass the answer as colorize for each photo. Keep faces authentic. Confirm later marks before remove_mark (x1,y1,x2,y2,width). Ask for known colors before tint (left,top,right,bottom,R,G,B). Never overwrite."""
+        """Ask once per job whether to colorize (Yes/No), then ask for strength on Yes (Vivid 2.0 recommended). Pass the answers for each photo. Keep faces authentic. Confirm later marks before remove_mark (x1,y1,x2,y2,width). Ask for known colors before tint (left,top,right,bottom,R,G,B). Never overwrite."""
         if colorize is None and mode != "archival":
             return {
                 "question": "Would you like the pictures colorized? (Yes/No)",
                 "choices": ["Yes", "No"],
                 "saved": False,
             }
+        if colorize and color_strength is None and mode != "archival":
+            return dict(
+                question=LEVEL_QUESTION,
+                choices=list(LEVELS),
+                recommended="Vivid",
+                strengths=LEVELS,
+                saved=False,
+            )
         with lock, contextlib.redirect_stderr(io.StringIO()) as output:
             args = parser.parse_args([str(source(photo))])
             (

@@ -2,6 +2,12 @@
 
 Version numbers follow [Semantic Versioning](https://semver.org/). Dates are YYYY-MM-DD.
 
+## [1.3.0](https://github.com/tjg16/AIPhotoRestorationAssistant/releases/tag/v1.3.0) (2027-01-01)
+
+- Ask for color intensity once after Yes. Recommend Vivid (2.0) alongside Natural (1.0), Rich (1.5) and Maximum (2.5). No skips the follow-up.
+- Carry the selection across the job, including batch, split and genealogy workflows. Keep one JPEG per photo.
+- MCP callers requesting color without a strength now receive the level question before saving. Pass color_strength=2.0 for Vivid. Scripts piping Yes should send a level on the next line.
+
 ## [1.2.0](https://github.com/tjg16/AIPhotoRestorationAssistant/releases/tag/v1.2.0) (2027-01-01)
 
 - Guide agents through checking installed tools, download consent, authentic faces, later marks and known colors. Add offline model preflight with sizes and checksum checks.

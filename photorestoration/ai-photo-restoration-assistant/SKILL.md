@@ -3,7 +3,7 @@ name: ai-photo-restoration-assistant
 description: Restore faded, scratched, torn, noisy or blurry photographs and family scans on the local computer with automatic damage analysis, reference-guided face checks and ranked local treatments. Use for faithful historical photo repair, portrait enhancement, photo colorization, enlargement and print preparation. Deliver one high-quality JPEG per source.
 license: MIT
 metadata:
-  version: "1.2.0"
+  version: "1.3.0"
 ---
 
 # AI Photo Restoration Assistant
@@ -14,7 +14,16 @@ Use the installed local restoration pipeline for photos the user selects. Keep t
 
 For every new restoration job, before processing, ask **Would you like the pictures colorized? (Yes/No)** Offer Yes and No and wait for the answer. A single answer applies to every photo in the request, across retries, split prints, genealogy calls and separate commands. Never carry an answer to the next job. If the user already specified the treatment, honor it without repeating the question. Inspection, analysis and archival conversion alone need no prompt.
 
-Pass `--colorize` for Yes or `--no-colorize` for No on every CLI call so the terminal never asks twice. No retains the original tone, including sepia. Do not substitute `--bw`. With MCP pass colorize as a boolean. In genealogy assistant 5.1's research.py wrapper pass --colorize only for Yes. For Yes use the best installed default, keep one output and disclose that colors are estimates. Never run multiple file-producing trials.
+**Only after Yes**, including a request that already asks for colorization, ask **What level of colorization would you like?** Offer these choices in order and wait for the answer.
+
+- **Vivid (Recommended)**, 2.0
+- **Natural**, 1.0
+- **Rich**, 1.5
+- **Maximum**, 2.5
+
+Ask once per job. Skip this follow-up for No or if the user already specified a level. Use Vivid if the user delegates the choice. Apply the selected strength consistently to all photos, retries and previews unless the user requests a change.
+
+For Yes pass `--colorize --color-strength VALUE` on every CLI call. With MCP pass `colorize=true` and the numeric `color_strength`. For a genealogy wrapper without a strength option, use `photo-restore genealogy PROJECT ORIGINAL --reviewed --colorize --color-strength VALUE` after the required review. For No pass `--no-colorize` or MCP `colorize=false` and omit strength. Preserve the original tone, including sepia. Do not substitute `--bw`. Keep one output and disclose estimated colors. Never run multiple file-producing trials.
 
 ## Plan with the user before rendering
 
@@ -23,7 +32,7 @@ Pass `--colorize` for Yes or `--no-colorize` for No on every CLI call so the ter
 3. Inspect every authorized image for soft faces, overlaid writing, torn edges, dust, folds, fading and color clues. Only bring previews into chat with permission. If unavailable, ask for descriptions or coordinates and disclose the limits of automatic inspection. Never invent observations. Group the relevant unanswered questions below into one short exchange for this job. Refer to actual filenames and features when available. Wait for replies before committing changes. Reuse explicit instructions across the batch.
    - **How should I treat faces?** Recommend **Keep them authentic**. Preserve softness when detail is missing. Offer inferred reconstruction only with a clear explanation and permission. No `--faces` by default, even when using LaMa for paper damage.
    - **Should I remove these later marks?** Describe each clear added arrow, pen stroke or overlay. Offer **Remove these marks** (recommended for clear additions) or **Keep them**. Preserve uncertain marks, dates, captions, signatures and period lettering. Without approval leave additions intact.
-   - For colorization, **Do you know any real colors I should match?** Offer **Use your judgment** or free text about hair, eyes, clothes, vehicles and other objects. Apply known colors consistently across related photos with targeted `--tint` regions. Avoid guessing identities. Honor requested intensity. For faint estimates compare rich (1.5) and vivid (2.0) with `--color-strength` in memory. When the user wants vivid color, start at 2.0 and increase selectively up to 2.5 for especially faint scenes.
+   - For colorization, **Do you know any real colors I should match?** Offer **Use your judgment** or free text about hair, eyes, clothes, vehicles and other objects. Apply known colors consistently across related photos with targeted `--tint` regions. Avoid guessing identities. Honor requested intensity. Keep the chosen intensity when adding known colors.
 
 ## Assess and select
 
@@ -56,7 +65,7 @@ The second command illustrates a final render. Choose actual coordinates from th
 
 ## Check the actual result
 
-Review the source and proposed repair side by side when authorized, including enlarged damage areas. Inspect borders and handwriting for accidental loss, check every face and look for residual folds, repeated texture and seams. Rework missed damage with targeted strokes before saving. A quality score alone cannot establish success. Compare related photos together for inconsistent skin, skies, clothing, color spill and faint color. Normalization limits extreme casts. When both models are available, compare `--color-model blend` for a mix of DDColor and Artistic. Adjust strength before applying documented tints. Preserve intentional neutrals. Report incomplete repairs, inferred detail and any review you could not perform.
+Review the source and proposed repair side by side when authorized, including enlarged damage areas. Inspect borders and handwriting for accidental loss, check every face and look for residual folds, repeated texture and seams. Rework missed damage with targeted strokes before saving. A quality score alone cannot establish success. Compare related photos together for inconsistent skin, skies, clothing, color spill and faint color. Normalization limits extreme casts. When both models are available, compare `--color-model blend` for a mix of DDColor and Artistic. Apply the selected strength before documented tints. Preserve intentional neutrals. Report incomplete repairs, inferred detail and any review you could not perform.
 
 ## Finish once
 

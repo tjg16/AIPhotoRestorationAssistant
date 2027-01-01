@@ -9,32 +9,53 @@ import pillow_heif, numpy as np
 EXT = {".jpg", ".jpeg", ".png", ".heic", ".heif", ".tif", ".tiff", ".webp", ".bmp"}
 
 
-def choose_color(opts, legacy=False):
-    """Resolve one choice before starting any work or creating a directory."""
-    if opts.inspect or opts.analyze or opts.mode == "archival" or opts.bw:
-        return
-    if opts.colorize is not None:
-        return
-    if opts.tint or opts.color_model != "auto":
-        opts.colorize = True
-        return
-    question = "Would you like the pictures colorized? (Yes/No) "
+LEVELS = {"Vivid": 2.0, "Natural": 1.0, "Rich": 1.5, "Maximum": 2.5}
+LEVEL_QUESTION = "What level of colorization would you like?"
+
+
+def ask(question, legacy):
     if legacy and sys.stdin.isatty() and not sys.stderr.isatty():
         # Genealogy 5.1 captures both output streams, but inherits terminal input.
         with open("CONOUT$" if os.name == "nt" else "/dev/tty", "w") as terminal:
             print(question, file=terminal, end="", flush=True)
     else:
         print(question, file=sys.stderr, end="", flush=True)
-    response = sys.stdin.readline()
-    if legacy and not response and not sys.stdin.isatty():
-        opts.colorize = False
+    return sys.stdin.readline()
+
+
+def choose_color(opts, legacy=False):
+    """Resolve both choices before creating any output directory."""
+    if opts.inspect or opts.analyze or opts.mode == "archival" or opts.bw:
         return
-    answer = response.strip().casefold()
-    if answer not in ("yes", "y", "no", "n"):
-        parser.error(
-            "Answer Yes or No, or supply --colorize or --no-colorize. No photo written."
-        )
-    opts.colorize = answer in ("yes", "y")
+    if opts.colorize is None and (opts.tint or opts.color_model != "auto"):
+        opts.colorize = True
+    prompted = opts.colorize is None
+    if prompted:
+        response = ask("Would you like the pictures colorized? (Yes/No) ", legacy)
+        if legacy and not response and not sys.stdin.isatty():
+            opts.colorize = False
+            return
+        answer = response.strip().casefold()
+        if answer not in ("yes", "y", "no", "n"):
+            parser.error("Answer Yes or No. No photo written.")
+        opts.colorize = answer in ("yes", "y")
+    if not opts.colorize or opts.color_strength is not None:
+        return
+    if not prompted and not (sys.stdin and sys.stdin.isatty()):
+        # Preserve the behavior of scripts using --colorize without a terminal.
+        return
+    choices = ", ".join(f"{name} ({value:g})" for name, value in LEVELS.items())
+    response = ask(
+        f"{LEVEL_QUESTION} {choices}. Vivid recommended [Enter for Vivid] ", legacy
+    )
+    if not response:
+        parser.error("Missing color level. No photo written.")
+    answer = response.strip().casefold() or "vivid"
+    for name, value in LEVELS.items():
+        if answer in (name.casefold(), str(value), f"{value:g}"):
+            opts.color_strength = value
+            return
+    parser.error("Choose Vivid, Natural, Rich or Maximum. No photo written.")
 
 
 def group(command, args):
@@ -173,6 +194,8 @@ def main():
         choose_color(opts, legacy=True)
         if opts.colorize is not None:
             extra.append("--colorize" if opts.colorize else "--no-colorize")
+        if opts.colorize and opts.color_strength is not None:
+            extra.extend(["--color-strength", str(opts.color_strength)])
         print(derivative(a.project, a.source, a.reviewed, extra))
         return
     if cmd != "restore":
