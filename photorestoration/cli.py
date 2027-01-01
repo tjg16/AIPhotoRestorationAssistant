@@ -1,3 +1,4 @@
+import json
 import argparse, sys, os, shutil
 from pathlib import Path
 from . import __version__, setup, models, ReviewRequired
@@ -103,9 +104,16 @@ def group(command, args):
         p.error("Review each held image with restore and its own destination")
     if opts.output or opts.preview or opts.inspect:
         p.error("Use --analyze or specify output directory only")
-    if opts.hint or opts.tint or (command == "split" and opts.palette):
+    if (
+        opts.protect
+        or opts.exclude_hint
+        or opts.face_index
+        or opts.hint
+        or opts.tint
+        or (command == "split" and opts.palette)
+    ):
         p.error("Use individual color hints per photo or batch with a named palette")
-    if opts.fold or opts.stroke or opts.mask:
+    if opts.patch or opts.fold or opts.stroke or opts.mask:
         p.error("Trace damage per photo")
     if opts.remove_mark:
         p.error("Use --remove-mark on individual photographs only")
@@ -136,17 +144,46 @@ def group(command, args):
     if not jobs:
         p.error("No input photos")
     if not opts.analyze:
-        if any(os.path.lexists(o) for _, _, o in jobs):
+        if opts.resume:
+            if command == "batch":
+                from .archive import digest
+
+                if len({digest(f) for f, _, _ in jobs}) != len(jobs):
+                    p.error("Resolve byte-identical inputs before verified resume")
+            from .archive import receipt
+
+            opts.receipts = {}
+            opts.used_receipts = set()
+            for f in a.directory.glob("*"):
+                if f.suffix.lower() not in (".jpeg", ".jpg"):
+                    continue
+                record = receipt(f)
+                if not record:
+                    p.error(
+                        "Unverified JPEG in resume folder. Preserve and reconcile existing edits first."
+                    )
+                if record:
+                    if record[0] in opts.receipts:
+                        p.error("Ambiguous duplicate receipts")
+                    opts.receipts[record[0]] = f
+        elif any(os.path.lexists(o) for _, _, o in jobs):
             p.error("Existing destination. Choose another directory.")
         a.directory.mkdir(exist_ok=True, parents=True)
     held = 0
     failures = 0
     colors = []
+    counts = dict(saved=0, verified=0, referred=0, screened=0)
     for f, box, dest in jobs:
+        opts.visual_reviewed = False
         opts.source, opts.output = f, dest
         try:
             result = run(opts, box)
             if result:
+                counts[
+                    "verified" if opts.stages.get("verified_resume") else "saved"
+                ] += 1
+                counts["screened"] += int(bool(opts.review_report["screening"]))
+                counts["referred"] += int(opts.review_report["visual_review"])
                 print(result)
                 if opts.thorough and opts.colorize:
                     from .scene import lab, length
@@ -162,6 +199,8 @@ def group(command, args):
 
         except ReviewRequired as exc:
             print(exc, file=sys.stderr)
+            counts["screened"] += 1
+            counts["referred"] += 1
             held += 1
         except (Exception, SystemExit) as exc:
             failures += 1
@@ -178,6 +217,10 @@ def group(command, args):
                     round(float(median), 1),
                     file=sys.stderr,
                 )
+    if len(jobs) > 1:
+        print(
+            json.dumps(dict(batch=counts, held=held, failed=failures)), file=sys.stderr
+        )
     return 1 if failures else (3 if held else 0)
 
 
@@ -193,7 +236,7 @@ def dispatch():
     argv = sys.argv[1:]
     if not argv or argv[0] in ("-h", "--help"):
         print(
-            "photo-restore {restore,batch,split,genealogy,preflight,models,doctor,updates,benchmark,install-skill} ..."
+            "photo-restore {inventory,verify,restore,batch,split,genealogy,preflight,models,doctor,updates,benchmark,install-skill} ..."
         )
         print("Run photo-restore restore --help for image options.")
         return
@@ -201,9 +244,23 @@ def dispatch():
     if cmd == "--version":
         print(__version__)
         return
-    if cmd == "preflight":
-        import json
+    if cmd in ("inventory", "verify"):
+        from . import archive
 
+        p = argparse.ArgumentParser(prog="photo-restore " + cmd)
+        p.add_argument("files", type=Path, nargs="+")
+        if cmd == "verify":
+            p.add_argument("--sha256", required=True)
+            args = p.parse_args(argv)
+            if len(args.files) != 1:
+                p.error("Choose one file")
+            ok = archive.digest(args.files[0]) == args.sha256.lower()
+            print(json.dumps({"match": ok}))
+            return 0 if ok else 1
+        pillow_heif.register_heif_opener()
+        print(json.dumps(archive.inventory(p.parse_args(argv).files)))
+        return
+    if cmd == "preflight":
         p = argparse.ArgumentParser(prog="photo-restore preflight")
         p.add_argument(
             "names",
@@ -236,12 +293,21 @@ def dispatch():
         from .benchmark import color_benchmark
 
         p = argparse.ArgumentParser(prog="photo-restore benchmark")
+        p.add_argument(
+            "--ratings",
+            action="store_true",
+            help="Compare adjudicated review routes from a JSON array on stdin",
+        )
         p.add_argument("--color", nargs="+", type=Path)
         p.add_argument("--color-strength", type=float, default=1.0)
         args = p.parse_args(argv)
         if not 0.5 <= args.color_strength <= 2.5:
             p.error("Choose a strength from 0.5 to 2.5")
-        if args.color:
+        if args.ratings:
+            from .benchmark import evaluate
+
+            print(json.dumps(evaluate(json.load(sys.stdin))))
+        elif args.color:
             color_benchmark(args.color, args.color_strength)
         else:
             benchmark()

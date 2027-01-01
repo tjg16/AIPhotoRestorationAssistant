@@ -20,21 +20,9 @@ def length(ab):
 
 
 def classify(rgb):
-    sample = lab(assess.small(rgb, 360))
-    mid = sample[(sample[:, :, 0] > 10) & (sample[:, :, 0] < 94), 1:]
-    if len(mid) < 32:
-        return "mono"
-    center = np.median(mid, axis=0)
-    spread = np.percentile(np.linalg.norm(mid - center, axis=1), [80, 98])
-    if spread[1] < 3 and np.linalg.norm(center) < 3:
-        return "mono"
-    if spread[0] < 5 and spread[1] > 16:
-        return "hand"
-    if spread[1] < 10 and center[1] > 3 and center[0] > -3:
-        return "sepia"
-    if spread[1] < 6:
-        return "mono"
-    return "faded" if spread[0] < 16 else "color"
+    from .conservation import print_type
+
+    return print_type(rgb)[0]
 
 
 def subjects(rgb):
@@ -144,13 +132,16 @@ def inspect(field, face):
     )
 
 
-def audit(rgb, faces):
+def audit(rgb, faces, report=None):
     reduced = assess.small(rgb, 768)
     ratio = reduced.shape[0] / rgb.shape[0]
     face = masks_for_faces(
         reduced.shape[:2], [np.asarray(row[:4]) * ratio for row in faces]
     )
     _, _, d = inspect(lab(reduced), face)
+    if report is not None:
+        report["color_metrics"] = {k: round(float(v), 4) for k, v in d.items()}
+        report["severe_cast"] = bool(d["cast"] > 12)
     flags = [
         k
         for k, v in dict(
@@ -199,7 +190,7 @@ def refine(light, ab):
     return result
 
 
-def compare(rgb, rows, model):
+def compare(rgb, rows, model, report=None):
     small = assess.small(rgb, 896)
     h, w = small.shape[:2]
     scale = np.float32([w / rgb.shape[1], h / rgb.shape[0]] * 2)
@@ -242,10 +233,18 @@ def compare(rgb, rows, model):
     trials.sort(key=lambda item: item[0])
     score, name, ab, _ = trials[0]
     ab = ab.copy()
+    if report is not None:
+        report["color_models"] = [item[1] for item in trials]
+        report["selected_color"] = name
+        report["subject_disagreement"] = False
     switches = 0
     for region in regions:
         if region.sum() < 48:
             continue
+        if report is not None and len(trials) > 1:
+            medians = np.stack([np.median(t[2][region], axis=0) for t in trials])
+            if np.max(np.linalg.norm(medians - medians[0], axis=1)) > 32:
+                report["subject_disagreement"] = True
         costs = [
             float(cost[region].mean()) + 0.25 * global_cost
             for global_cost, _, _, cost in trials
@@ -255,6 +254,8 @@ def compare(rgb, rows, model):
             weight = cv.GaussianBlur(region.astype(np.float32), (0, 0), 2)[:, :, None]
             ab += (trials[winner][2] - ab) * weight
             switches += 1
+    if report is not None:
+        report["region_switches"] = switches
     assess.log("Selected color", name, "region switches", switches)
     # Re-evaluate overlapping parts of large originals. Limit local changes
     # to compatible hues to keep adjacent regions consistent.
@@ -279,6 +280,9 @@ def compare(rgb, rows, model):
                     )
                 )[:, :, 1:]
                 region = np.s_[y0:y1, x0:x1]
+                local -= np.clip(
+                    np.median((local - ab[region])[::4, ::4], axis=(0, 1)), -6, 6
+                )
                 weight = cv.createHanningWindow((x1 - x0, y1 - y0), cv.CV_32F)
                 weight *= np.clip(1 - length(local - ab[region]) / 24, 0, 1)
                 total[region] += local * weight[:, :, None]
@@ -292,10 +296,12 @@ def compare(rgb, rows, model):
     return ab
 
 
-def restore(rgb, rows, kind, model, strength):
+def restore(rgb, rows, kind, model, strength, report=None):
     field = lab(rgb)
     light = field[:, :, 0]
     ab = field[:, :, 1:]
+    if kind == "uncertain":
+        return rgb
     if kind in ("color", "faded", "hand"):
         assess.log("Retaining surviving color", kind)
         if kind == "faded":
@@ -305,7 +311,7 @@ def restore(rgb, rows, kind, model, strength):
                 ab -= np.clip(np.median(white, axis=0), -5, 5) * 0.7
             ab *= 1.18
         return finish.vibrance(render(field), rows, strength)
-    ab[:] = refine(light, compare(rgb, rows, model))
+    ab[:] = refine(light, compare(rgb, rows, model, report))
     sample = ab[::4, ::4]
     cast = np.median(sample.reshape(-1, 2), axis=0)
     if cast[0] > 0 and cast[1] > 8 and (sample[:, :, 1] > 4).mean() > 0.7:
@@ -335,26 +341,78 @@ def restore(rgb, rows, kind, model, strength):
             np.clip((7 - length(patch)) / 7, 0, 1),
             np.clip(-patch.min(axis=2) / 6, 0, 1),
         )
-        patch += (np.float32([9, 11]) - patch) * weight[:, :, None] * 0.72
+        plausible = (
+            (patch[:, :, 0] > 1)
+            & (patch[:, :, 1] > 0)
+            & (length(patch) < 28)
+            & (L > 20)
+            & (L < 85)
+        )
+        if plausible.sum() >= 16:
+            patch += (
+                (np.median(patch[plausible], axis=0) - patch)
+                * weight[:, :, None]
+                * 0.72
+            )
     result = finish.normalize(render(field), rows, light, adaptive=True)
     result = finish.vibrance(result, rows, strength)
-    flags = audit(result, rows)
-    if "extreme" in flags or "bleed" in flags:
+    audit_report = {}
+    flags = audit(result, rows, audit_report)
+    if audit_report["severe_cast"]:
         candidate = lab(result)
         chroma = candidate[:, :, 1:]
+        offset = np.median(chroma[::4, ::4], axis=(0, 1))
+        if np.linalg.norm(offset) > 14:
+            # Test a bounded correction only on inferred hues that share this cast.
+            mask = masks_for_faces(result.shape[:2], rows)
+            aligned = (chroma @ offset) > 0
+            weight = np.clip(length(chroma) / 14, 0, 1) * (aligned & ~mask)
+            prior = inspect(candidate, mask)[1]
+            chroma -= weight[:, :, None] * np.clip(offset, -12, 12) * 0.65
+            retry = finish.gamut(candidate)
+            post = inspect(lab(retry), mask)[1]
+            newflags = audit(retry, rows)
+            accepted = bool(post < prior and set(newflags) <= set(flags))
+            if report is not None:
+                report["cast_retry"] = dict(
+                    before=float(prior), after=float(post), accepted=accepted
+                )
+            if accepted:
+                result, flags = retry, newflags
+    if set(flags) & {"extreme", "bleed", "face"}:
+        candidate = lab(result)
+        chroma = candidate[:, :, 1:]
+        face = masks_for_faces(candidate.shape[:2], rows)
+        penalty, prior, _ = inspect(candidate, face)
+        problem = (penalty >= 1) | (length(chroma) > 65)
+        weight = cv.GaussianBlur(problem.astype(np.float32), (7, 7), 1.3)[:, :, None]
         chroma[:] = guided(candidate[:, :, 0], chroma, 3)
         chroma *= np.minimum(1, 39 / np.maximum(1, length(chroma)))[:, :, None]
+        chroma[:] = lab(result)[:, :, 1:] * (1 - weight) + chroma * weight
         retry = render(candidate)
-        if len(audit(retry, rows)) < len(flags):
+        post = inspect(lab(retry), face)[1]
+        accept = bool(post < prior and set(audit(retry, rows)) <= set(flags))
+        if report is not None:
+            report["color_retry"] = {
+                "before": float(prior),
+                "after": float(post),
+                "accepted": accept,
+            }
+        if accept:
             assess.log("Accepted color refinement")
             result = retry
     return result
 
 
-def hint_colors(rgb, hints):
+def hint_colors(rgb, hints, exclude=()):
     """Seed a bounded, connected area of similar lightness. Never recolor an entire frame."""
     field = lab(rgb)
     height, width = field.shape[:2]
+    block = np.zeros((height, width), np.uint8)
+    for x, y, r in exclude or ():
+        if not (0 <= x < width and 0 <= y < height and 1 <= r <= max(width, height)):
+            raise ValueError("Invalid exclusion")
+        cv.circle(block, (x, y), r, 255, -1)
     for x, y, r, red, green, blue in hints:
         if not (
             0 <= x < width
@@ -369,6 +427,8 @@ def hint_colors(rgb, hints):
         distance = np.hypot(xx + x0 - x, yy + y0 - y)
         gray = cv.GaussianBlur(region[:, :, 0], (3, 3), 0)
         mask = np.zeros((gray.shape[0] + 2, gray.shape[1] + 2), np.uint8)
+        barrier = block[y0 : y + r + 1, x0 : x + r + 1]
+        mask[1:-1, 1:-1] = barrier
         cv.floodFill(
             gray,
             mask,
@@ -378,7 +438,7 @@ def hint_colors(rgb, hints):
             14,
             4 | cv.FLOODFILL_MASK_ONLY | cv.FLOODFILL_FIXED_RANGE,
         )
-        weight = mask[1:-1, 1:-1] * np.clip(
+        weight = (mask[1:-1, 1:-1] == 1) * np.clip(
             (r + 0.5 - distance) / max(1, 0.15 * r), 0, 1
         )
         goal = lab(np.uint8([[[red, green, blue]]]))[0, 0, 1:]

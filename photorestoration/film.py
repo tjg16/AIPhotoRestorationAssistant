@@ -5,7 +5,7 @@ import cv2 as cv
 import numpy as np
 from PIL import Image, ImageOps
 from .assess import gray, small, detect, log
-from .models import pixels
+from .models import pixels, audit
 
 
 def regions(a):
@@ -98,7 +98,13 @@ def fuse(a, files):
         replace = valid & (
             ((y > 245) & (z < 235) & (z > 20)) | ((y < 9) & (z > 18) & (z < 235))
         )
-        smooth = valid & (cv.absdiff(y, z) < 9)
+        # Reject displaced structure around clipped holes, preserving the base scan.
+        comparable = valid & (y > 9) & (y < 245)
+        mismatch = (comparable & (cv.absdiff(y, z) > 24)).astype(np.float32)
+        support = cv.blur(comparable.astype(np.float32), (51, 51))
+        uncertain = cv.blur(mismatch, (51, 51)) > 0.22 * np.maximum(0.05, support)
+        replace &= ~uncertain
+        smooth = valid & ~uncertain & (cv.absdiff(y, z) < 9)
         result[smooth] = cv.addWeighted(result, 0.65, aligned, 0.35, 0)[smooth]
         result[replace] = aligned[replace]
     return result
@@ -112,6 +118,8 @@ def text_mask(a, setting):
     if not exe:
         if setting == "on":
             raise ValueError("Install Tesseract for OCR protection")
+        if audit.get() is not None:
+            audit.get()["ocr"] = "unavailable"
         log("OCR unavailable, using stroke protection only")
         return m
     b = small(a, 2600)
@@ -127,6 +135,8 @@ def text_mask(a, setting):
     if proc.returncode:
         if setting == "on":
             raise ValueError("OCR failed")
+        if audit.get() is not None:
+            audit.get()["ocr"] = "failed"
         log("OCR failed, using stroke protection only")
         return m
     s = a.shape[1] / b.shape[1]

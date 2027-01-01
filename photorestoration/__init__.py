@@ -1,11 +1,11 @@
 """Public interface. Model setup and update checks are explicit operations."""
 
-from .review import ReviewRequired as ReviewRequired
+from .review import ReviewRequired as ReviewRequired, ReviewSession as ReviewSession
 
-__version__ = "1.5.0"
+__version__ = "1.6.0"
 
 
-def restore(source, output=None, **options):
+def restore(source, output=None, *, report=None, session=None, **options):
     """Return the one verified JPEG path. Options follow the restore CLI."""
     from .engine import run, parser
     from pathlib import Path
@@ -36,12 +36,23 @@ def restore(source, output=None, **options):
             "face_index",
             "remove_mark",
             "hint",
+            "exclude_hint",
+            "protect",
             "fold",
         )
         for item in value if repeated else [value]:
             argv.append(switch)
             argv.extend(map(str, item if isinstance(item, (list, tuple)) else [item]))
     try:
-        return run(parser.parse_args(argv))
+        args = parser.parse_args(argv)
+        if session is not None:
+            args.session = session
+            args.hold_for_review = True
+        if report is not None and not isinstance(report, dict):
+            raise TypeError("Use a dict for report")
+        path = run(args)
+        if report is not None:
+            report.update(args.review_report)
+        return path
     except SystemExit as e:
         raise ValueError("Invalid options or failed restoration checks") from e

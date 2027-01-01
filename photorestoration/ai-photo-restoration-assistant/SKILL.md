@@ -3,7 +3,7 @@ name: ai-photo-restoration-assistant
 description: Restore faded, scratched, torn, noisy or blurry photographs and family scans on the local computer with automatic damage analysis, reference-guided face checks and ranked local treatments. Use for faithful historical photo repair, portrait enhancement, photo colorization, enlargement and print preparation. Deliver one high-quality JPEG per source.
 license: MIT
 metadata:
-  version: "1.5.0"
+  version: "1.6.0"
 ---
 
 # AI Photo Restoration Assistant
@@ -50,6 +50,16 @@ For Yes pass `--colorize --color-strength VALUE` on every CLI call. With MCP pas
    - **Should I remove these later marks?** Describe each clear added arrow, pen stroke or overlay. Offer **Remove these marks** (recommended for clear additions) or **Keep them**. Preserve uncertain marks, dates, captions, signatures and period lettering. Without approval leave additions intact.
    - For colorization, **Do you know any real colors I should match?** Offer **Use your judgment** or free text about hair, eyes, clothes, vehicles and other objects. Apply known colors consistently across related photos with targeted `--tint` regions. Avoid guessing identities. Honor requested intensity. Keep the chosen intensity when adding known colors.
 
+## Preservation and review in 1.6.0
+
+- Keep the physical print, untouched scan and viewing copy distinct. For a preservation request read [the preservation guide](references/preservation.md). Treat backup, digitization of backs and recording album positions as separate tasks. Never copy an archive, alter an inventory or run a recurring check without authorization.
+- For competing captures run `photo-restore inventory FILE ...` only on named alternatives. Check clipping, true detail, borders and inscriptions before choosing. Verify a known backup with `photo-restore verify FILE --sha256 DIGEST`. Keep checksums private.
+- For long local batches use a separate destination and `--resume` from the first invocation. This opts into a private fingerprint in the single JPEG. Explain linkability for copies meant for sharing and omit resume for public delivery. Repeat the same settings for pending jobs. Stop on conflicts, changed originals or user edits. Never duplicate a photo to work around a collision. Hold the confirmed file list fixed when new scans arrive.
+- For an intelligent hold, separate actionable reasons from advisories. Use `--strict-review` to escalate advisories when requested. Uncertain print type preserves surviving color. Resolve it before replacing color. Check the actual stage summary for skipped tools, repair residuals, lost faces, contrast and color warnings. A failed identity or integrity check cannot be overridden. Recheck every Expert photo even if the only warning is minor.
+- Use `--protect L T R B` after geometry for writing, medals and fragile detail. Use `--exclude-hint X Y R` to stop seed propagation across neighboring objects. Confirm links between exposures. Label each shared swatch documented, reported, plausible or estimated. Do not reuse model estimates as proof. For a displaced tear, align with another scan of the same print if possible. Otherwise request a manual alignment before filling a narrow missing area. Avoid inventing structures.
+- Inspect large approved repairs at native scale, toggle grayscale and compare eyes, teeth, hands, lettering, folds and texture. Use local `ReviewSession` for bounded individual previews when supported. Never approve a pending ID without looking at that candidate. Discard cached candidates when preferences change. Respect the preview permission boundary. An in-memory print check uses `--preview --proof-profile PRINTER.icc`.
+- Report amounts saved, previously verified, held and failed separately. Mention uncertain repairs, estimated colors and source changes. The JPEG includes a short disclosure by default. Use `--no-provenance` only if requested, without receipts. Return private lineage to an authorized genealogy caller only. Never save an extra report or sidecar.
+
 ## Assess and select
 
 Use the installed photo-restore command with absolute paths. If absent, locate the project virtual environment. On a Mac with the original installation check ~/Library/Application Support/AI Photo Restoration/venv/bin/photo-restore. See https://github.com/tjg16/AIPhotoRestorationAssistant for setup. Run photo-restore doctor and photo-restore --version for diagnostics.
@@ -74,7 +84,7 @@ Ask for known colors or an authorized reference. Map confirmed swatches to the s
 - Inspect at full size when authorized. Compare adjacent texture before deciding that a line is damage. Protect dates, signatures, pores, freckles, expressions, weave, jewelry and badges. Use repeat scans of the same print when available.
 - For dust and thin scratches use local healing first. Thorough mode uses the optional scratch model if installed. Review flagged boxes in the transformed image. Face and text exclusions can leave damage in place. When uncertain disable automatic repair. Never treat every line as a scratch.
 - For a bright or dark paper bend with visible texture trace `--fold X1 Y1 X2 Y2 WIDTH` across the full highlight and shadow in oriented input coordinates. It softens illumination differences. It cannot realign displaced paper. For missing emulsion inside a bend add a narrow stroke along the missing portion only.
-- For missing areas use `--thorough --mode reconstructed` with approved strokes or a mask. Review seams, repeated patterns, ghost edges, overly smooth texture and changes in facial features. Repair broad background damage separately from delicate details. Do not invent missing faces or lettering. Recheck the final encoded image and report residual damage.
+- For suitable background texture, compare a trusted donor with `--patch DX DY` using an offset from the selected damage to intact pixels. Never copy a face or lettering. For missing areas use `--thorough --mode reconstructed` with approved strokes or a mask. Review seams, repeated patterns, ghost edges, overly smooth texture and changes in facial features. Repair broad background damage separately from delicate details. Do not invent missing faces or lettering. Recheck the final encoded image and report residual damage.
 - For future scans recommend true optical 600 ppi for typical small prints, higher optical sampling for very small originals when justified, RGB capture even for monochrome, a color-managed scanner and no aggressive sharpening. Never press a fragile folded original flat.
 
 ## Automatic workflow
@@ -103,7 +113,7 @@ For images selected by the processing mode, review the source and proposed repai
 
 Use `--preview` with the chosen options for a dry run if needed. It streams base64 JPEG to stdout only. Capture in memory without logging it. When visual review in chat is authorized, pass the captured string to the image display helper as a JPEG data URL. Check for excessive smoothing, changed identities and clipped highlights. Adjust before committing. For a local-only dry run discard stdout.
 
-Run once without preview to create `<stem>-restored.jpg` beside the source or use `-o` for a new destination. For temporary attachments use a durable user-accessible output path. If a destination exists, choose a fresh name. The script verifies JPEG decoding before committing, converts to sRGB, uses quality 100 and 4:4:4 sampling, defaults to 300 dpi and omits original EXIF including GPS. Report a failure rather than silently substituting a cloud service. If local repair is inadequate, an explicitly authorized generative edit can use the imagegen skill. Keep the single JPEG delivery rule and disclose reconstruction.
+Run once without preview to create `<stem>-restored.jpg` beside the source or use `-o` for a new destination. For temporary attachments use a durable user-accessible output path. If a destination exists, verify a matching receipt or report the conflict. The script verifies JPEG decoding before committing, converts to sRGB, uses quality 100 and 4:4:4 sampling, defaults to 300 dpi and omits original EXIF including GPS. Report a failure rather than silently substituting a cloud service. If local repair is inadequate, an explicitly authorized generative edit can use the imagegen skill. Keep the single JPEG delivery rule and disclose reconstruction.
 
 ## Specialized workflows
 

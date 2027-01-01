@@ -1,6 +1,9 @@
 """Offline inference. Model locations and SHA-256 values for reproducible setup."""
 
 from pathlib import Path
+from contextvars import ContextVar
+
+audit = ContextVar("model_audit", default=None)
 import hashlib
 import numpy as np
 import cv2 as cv
@@ -95,6 +98,9 @@ def path(name):
     with p.open("rb") as f:
         if hashlib.file_digest(f, "sha256").hexdigest() != MODELS[name][1]:
             raise ValueError("Unexpected model checksum for " + name)
+    stage = audit.get()
+    if stage is not None:
+        stage.setdefault("model_revisions", {})[name] = MODELS[name][1][:12]
     return str(p)
 
 

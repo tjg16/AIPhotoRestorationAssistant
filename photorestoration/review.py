@@ -13,6 +13,14 @@ class ReviewRequired(Exception):
 
 
 def start(a):
+    import time
+
+    from .archive import swap
+
+    a.initial_swap = swap()
+    a.started = time.monotonic()
+    a.stages = {}
+    a.advisories = []
     a.reasons = []
     a.review_report = None
     if a.processing == "expert":
@@ -26,6 +34,7 @@ def start(a):
 
 
 def signals(a, guard, noise, contrast, sharp, mask):
+    a.stages["severe_softness"] = bool(sharp < 6 or noise > 18)
     for condition, label in (
         (a.faces, "facial reconstruction"),
         (
@@ -45,7 +54,21 @@ def signals(a, guard, noise, contrast, sharp, mask):
 
 
 def finish(a, region=None):
+    from .archive import resources
+
     reasons = list(dict.fromkeys(a.reasons))
+    previous = list(dict.fromkeys(reasons + a.advisories))
+    if not a.strict_review and not a.analyze:
+        mild = {"color cast", "soft detail", "high noise"}
+        if (
+            len(set(reasons) & mild) == 1
+            and not a.stages.get("severe_cast")
+            and not a.stages.get("severe_softness")
+        ):
+            a.advisories.extend(r for r in reasons if r in mild)
+            reasons = [r for r in reasons if r not in mild]
+    elif a.strict_review:
+        reasons = previous
     if a.processing == "expert":
         reasons.insert(0, "individual expert review")
     requested = bool(reasons) and a.processing != "automatic" and not a.visual_reviewed
@@ -56,6 +79,10 @@ def finish(a, region=None):
     )
     report = dict(
         processing=a.processing,
+        stages=a.stages,
+        advisories=list(dict.fromkeys(a.advisories)),
+        screening=previous,
+        resources=resources(a.started, a.initial_swap),
         source=a.source.name,
         visual_review=requested,
         reasons=reasons,
@@ -71,3 +98,78 @@ def finish(a, region=None):
         raise ReviewRequired(report)
     if not a.brief or a.analyze:
         print(json.dumps(report), file=sys.stderr)
+
+
+class ReviewSession:
+    """Bounded in-memory queue for a local agent. No implicit approval."""
+
+    def __init__(self, limit_mib=64):
+        from collections import OrderedDict
+
+        if not 1 <= limit_mib <= 512:
+            raise ValueError("Invalid review cache size")
+        self.cap = limit_mib * 1024**2
+        self.pending = OrderedDict()
+
+    def clear(self):
+        self.pending.clear()
+
+    def remember(self, a, region, dest, buf):
+        import copy, uuid
+
+        if buf.getbuffer().nbytes > self.cap:
+            return
+        key = uuid.uuid4().hex
+        options = copy.copy(a)
+        options.protected = None
+        options.manual_mask = None
+        options.session = None
+        options.source = a.source.absolute()
+        options.output = dest.absolute()
+        self.pending[key] = (options, region, buf.getvalue())
+        while sum(len(v[2]) for v in self.pending.values()) > self.cap:
+            self.pending.popitem(last=False)
+        a.review_report["pending_id"] = key
+
+    def preview(self, key, box=None, gray=False):
+        """Return a reduced PIL image only after the host obtains permission."""
+        from PIL import Image
+        import io
+
+        with Image.open(io.BytesIO(self.pending[key][2])) as candidate:
+            if box:
+                l, t, r, b = box
+                if not (
+                    0 <= l < r <= candidate.width and 0 <= t < b <= candidate.height
+                ):
+                    raise ValueError("Invalid review crop")
+                candidate = candidate.crop(box)
+            candidate.thumbnail((900, 900))
+            return candidate.convert("L" if gray else "RGB")
+
+    def approve(self, key, *, visual_reviewed):
+        from . import archive, engine
+        import io
+
+        if visual_reviewed is not True:
+            raise ValueError("Individual visual review required")
+        a, region, data = self.pending[key]
+        if archive.identity(a, region) != a.job:
+            raise ValueError("Stale candidate")
+        if a.receipt:
+            import re
+
+            data = data.replace(b'pr:Reviewed="0"', b'pr:Reviewed="1"', 1)
+            data = archive.seal(
+                re.sub(
+                    rb'pr:Integrity="[0-9a-f]{64}',
+                    b'pr:Integrity="' + b"0" * 64,
+                    data,
+                    count=1,
+                )
+            )
+        a.visual_reviewed = True
+        finish(a, region)
+        result = engine.publish(a, region, io.BytesIO(data), a.output)
+        del self.pending[key]
+        return result

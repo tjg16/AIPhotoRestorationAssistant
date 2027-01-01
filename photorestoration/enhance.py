@@ -184,6 +184,11 @@ def tone(a, strong, noise):
 
 def restore(a, opt, guard):
     noise, contrast, sharp, stain, subdued = analyze(a)
+    opt.stages.update(
+        stain_fraction=round(float(stain.mean()), 5),
+        noise=round(noise, 3),
+        sharpness=round(float(sharp), 3),
+    )
     mask = (
         damage(a, guard.all_rows)
         if not opt.no_auto_repair
@@ -191,6 +196,11 @@ def restore(a, opt, guard):
     )
     if opt.thorough and not opt.no_auto_repair:
         mask = multiscale_damage(a, guard.all_rows, mask)
+    from . import conservation, retouch
+
+    if getattr(opt, "protected", None) is not None:
+        mask[opt.protected > 0] = 0
+    opt.stages["automatic_mask_pixels"] = int(cv.countNonZero(mask))
     log("Automatic damage pixels", cv.countNonZero(mask))
     from .review import signals
 
@@ -199,13 +209,38 @@ def restore(a, opt, guard):
         log("Detected faces", len(guard.rows))
         return a
     if cv.countNonZero(mask):
-        a = cv.inpaint(a, mask, 3, cv.INPAINT_TELEA)
+        a = conservation.repair(
+            a, retouch.mend(a, mask), mask, opt, "dust and scratches", automatic=True
+        )
+    if opt.thorough and opt.stages.get("automatic_mask_pixels"):
+        check = damage(a, guard.all_rows)
+        opt.stages["residual_mask_pixels"] = int(
+            cv.countNonZero(cv.bitwise_and(check, mask))
+        )
+        if opt.stages["residual_mask_pixels"] > max(
+            20, 0.3 * opt.stages["automatic_mask_pixels"]
+        ):
+            opt.reasons.append("residual damage")
     if opt.balance == "on" or (
         opt.balance == "auto" and (not subdued or 0.0001 < stain.mean() < 0.055)
     ):
-        balanced = balance(a, stain, opt.balance == "on", subdued)
+        if (
+            opt.stages.get("print_type") in ("hand", "uncertain")
+            and opt.balance != "on"
+        ):
+            balanced = a
+        else:
+            balanced = balance(a, stain, opt.balance == "on", subdued)
     else:
         balanced = a
+    if balanced is not a:
+        for x, y, w, h, *_ in guard.all_rows:
+            sl = np.s_[max(0, int(y)) : int(y + h), max(0, int(x)) : int(x + w)]
+            balanced[sl] = a[sl]
+    opt.stages.update(
+        balance_candidate=balanced is not a,
+        denoise_candidate=bool(opt.denoise or noise >= 5),
+    )
     if opt.balance == "on":
         a = balanced
     if opt.denoise or noise >= 5:
@@ -225,13 +260,24 @@ def restore(a, opt, guard):
             tone(balanced, True, noise),
             2 if opt.mode == "enhanced" else 0,
         )
+    opt.stages["deblur"] = "disabled" if opt.deblur == "off" else "not indicated"
     if opt.deblur == "on" or (
         opt.deblur == "auto"
         and (opt.thorough or 1 < sharp < 55)
         and contrast > 50
         and min(a.shape[:2]) >= 128
     ):
+        opt.stages["deblur"] = "evaluated"
         ranking.offer("NAFNet", deblur(normal), 2 if opt.deblur == "on" else 0.4)
+    if ranking.winner is None and guard.all_rows and hasattr(guard, "original"):
+        for amount in (0.55, 1):
+            ranking.offer(
+                "protected face retry",
+                conservation.soften(guard.original, a, guard.all_rows, amount),
+            )
+            if ranking.winner is not None:
+                opt.reasons.append("face treatment reduced")
+                break
     if ranking.winner is None:
         raise ValueError(
             "No safe restoration. Review manual edits or use archival mode."
@@ -243,5 +289,6 @@ def restore(a, opt, guard):
         face, count = models.faces(base, opt.faces, guard.rows, opt.face_index, guard)
         ranking.offer("face blend", face, 1)
         ranking.offer("half face blend", cv.addWeighted(face, 0.5, base, 0.5, 0), 0.6)
+    opt.stages.update(selected=ranking.label, candidate_scores=ranking.scores)
     log("Selected", ranking.label)
     return ranking.winner

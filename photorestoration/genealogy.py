@@ -40,6 +40,8 @@ def derivative(project, source, reviewed=False, extra=()):
     dest.parent.mkdir(parents=True, exist_ok=True)
     before = digest(src)
     run(args)
+    if digest(src) != before:
+        raise ValueError("Source changed during handoff")
     return json.dumps(
         dict(
             source=src.relative_to(root).as_posix(),
@@ -49,6 +51,9 @@ def derivative(project, source, reviewed=False, extra=()):
             version=__version__,
             description="Private restored derivative. Review before display. No independent evidence.",
             colorized=bool(args.colorize),
+            estimated_colors=args.stages.get("inference"),
+            evidence_status="interpretive derivative",
+            private_job_id=args.job,
             reconstruction=args.mode == "reconstructed",
             review_required=True,
             processing_review=args.review_report,

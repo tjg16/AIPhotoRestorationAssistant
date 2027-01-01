@@ -1,10 +1,24 @@
 # AI Photo Restoration Assistant
 
-**v1.5.0** · [Releases](https://github.com/tjg16/AIPhotoRestorationAssistant/releases) · [Changelog](CHANGELOG.md) · [Agent instructions](photorestoration/ai-photo-restoration-assistant/SKILL.md) · [MIT](LICENSE)
+**v1.6.0** · [Releases](https://github.com/tjg16/AIPhotoRestorationAssistant/releases) · [Changelog](CHANGELOG.md) · [Agent instructions](photorestoration/ai-photo-restoration-assistant/SKILL.md) · [MIT](LICENSE)
 
 Restore historic family photographs on your own computer. Run it from a terminal, a Python application, an Agent Skills client or a local MCP client. Original files stay untouched. Each successful restoration saves **one quality-100, 4:4:4 sRGB JPEG**. Alternatives are compared in memory. No contact sheets, masks, reports or separate before-and-after files are saved.
 
 ![Portable test status](https://github.com/tjg16/AIPhotoRestorationAssistant/actions/workflows/test.yml/badge.svg)
+
+## What's new in 1.6.0
+
+**Keep the original and get one finished JPG per photograph.** This release adds checks for damage, color and faces, a private way to restart interrupted batches, and a short disclosure inside the JPEG. No database, face index, sidecar, separate preview or second export is required. All new runtime features work without a cloud account. The [preservation guide](photorestoration/ai-photo-restoration-assistant/references/preservation.md) covers care of prints, scanning, evidence, private backups, testing and further research.
+
+| Task | How to use it |
+|---|---|
+| Evaluate alternate scans | Run `photo-restore inventory first.tif second.jpg`. The JSON uses zero-based input indices, dimensions, profile presence, clipping, a focus estimate and SHA-256. Inspect borders and handwriting before relying on the ranking. Grain can raise the focus score. |
+| Verify a backup | Run `photo-restore verify backup.tif --sha256 DIGEST` with a previously trusted digest. A mismatch returns status 1. Neither command creates files. |
+| Preserve small details | Repeat `--protect LEFT TOP RIGHT BOTTOM` in pixels after geometry and before scaling. Protect dates, signatures, badges or other details the detector could miss. The right and bottom bounds are exclusive. |
+| Replace a damaged strip | Add `--patch DX DY` to a single photo with a stroke or mask. A positive offset selects donor pixels to the right or down in the oriented input. Compare a trusted neighboring area with the normal fill. Mismatched or overlapping donors are rejected. Use only on confirmed background texture. |
+| Keep a color inside an object | Add `--exclude-hint X Y RADIUS` for neighboring objects that a positive hint might reach. Multiple exclusions are allowed. Neither seeds nor exclusions are saved as masks. |
+| Inspect a print | Combine `--preview --proof-profile PAPER.icc` with the intended options. The local printer profile is used only in memory for this preview. Compare a physical proof separately. |
+| Inspect processing | Omit `--brief` or pass a mutable `report={}` to Python. Read the stages, warnings and advisories. Genealogy and MCP return the review object. |
 
 ## Start here
 
@@ -15,7 +29,7 @@ Use a 64-bit Python 3.11 or newer with compatible wheels. Python 3.11 or 3.13 is
 ```sh
 git clone https://github.com/tjg16/AIPhotoRestorationAssistant.git
 cd AIPhotoRestorationAssistant
-git switch --detach v1.5.0
+git switch --detach v1.6.0
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install ".[mcp]"
@@ -29,7 +43,7 @@ photo-restore restore "/path/to/scan.tif"
 ```powershell
 git clone https://github.com/tjg16/AIPhotoRestorationAssistant.git
 Set-Location AIPhotoRestorationAssistant
-git switch --detach v1.5.0
+git switch --detach v1.6.0
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install ".[mcp]"
 .\.venv\Scripts\photo-restore.exe doctor
@@ -37,7 +51,7 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\photo-restore.exe restore "C:\Photos\scan.tif"
 ```
 
-You can also install a downloaded release wheel with `python -m pip install "ai_photo_restoration_assistant-1.5.0-py3-none-any.whl[mcp]"` in a virtual environment. Omit `[mcp]` for a smaller command-line installation. Run `photo-restore models` after reviewing the terms below. `python -m photorestoration` works in place of `photo-restore`. Optional [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) must be available on PATH with English data. On macOS use `brew install tesseract`. On Debian or Ubuntu use `sudo apt install tesseract-ocr`.
+You can also install a downloaded release wheel with `python -m pip install "ai_photo_restoration_assistant-1.6.0-py3-none-any.whl[mcp]"` in a virtual environment. Omit `[mcp]` for a smaller command-line installation. Run `photo-restore models` after reviewing the terms below. `python -m photorestoration` works in place of `photo-restore`. Optional [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) must be available on PATH with English data. On macOS use `brew install tesseract`. On Debian or Ubuntu use `sudo apt install tesseract-ocr`.
 
 ## Processing options
 
@@ -135,6 +149,16 @@ Check model sources and permissions before installing. The optional scratch dete
 
 Use individual commands for masks, repair strokes, folds, tints and seed coordinates. Never reuse them on unrelated photos. Research informing this approach includes [Microsoft's old photo restoration work](https://www.microsoft.com/en-us/research/publication/bringing-old-photos-back-to-life/), [LaMa](https://arxiv.org/abs/2109.07161) and [Adobe's healing guidance](https://helpx.adobe.com/photoshop/using/tool-techniques/healing-brush-tool.html).
 
+### What is measured
+
+Thorough restoration compares local fills for manual damage. For reconstructed mode with a selected mask, it also evaluates the LaMa result against a local alternative. The repair score combines boundary detail, texture mismatch and conspicuous ridges. Lower scores are preferred. Automatic fills that fail to improve this proxy are discarded. The engine checks changes outside the selected area before global processing. A traced fold adjusts illumination. A truly displaced tear still requires physical alignment, a registered second scan or careful manual selection. Inspect proposed repairs at native scale. Nothing here guarantees recovery of missing detail.
+
+For colorization, the classifier compares hue variation within brightness bands, discounting borders and detected text. An uncertain estimate leaves the existing color in place and raises a review reason. Use a confirmed source type to resolve it. High-depth unprofiled monochrome prints get floating-point tone preparation on the thorough positive-print path. The main restoration models and JPEG still use 8-bit data. Surviving channel detail can improve near-clipped areas of monochrome and sepia prints. Fully clipped areas contain no recoverable detail.
+
+Thorough color inference aligns overlapping local predictions to the scene. Regional disagreement can request review. The engine tests bounded cast and boundary corrections, backs off out-of-gamut chroma and uses each face's own local colors. An explicit palette can still be wrong. Under `evidence` in the palette JSON, map the same anonymous keys as `colors` to `documented`, `reported`, `plausible` or `estimated`. Omitted evidence is unspecified. Link only confirmed repeats and use per-photo coordinates. Exclusions apply to hint propagation only. Use protection rectangles to retain original pixels.
+
+Final checks compare the decoded JPEG against the transformed original. In addition to facial similarity and texture, the engine tests edge agreement around detected landmarks and rechecks face detection. At most two regional retries restore progressively more of the original face, including its original tones when necessary. A persistent similarity or landmark failure stops publication. A lost detection after retries requests review. A small or undetected face still needs human judgment. No identities are inferred.
+
 ### Color decisions and subject boundaries
 
 Use `--source-kind auto` with thorough mode, or override the estimate with `mono`, `sepia`, `faded`, `hand` or `color`. A small hand-tinted region and a stain can look similar to the classifier. Check the estimate with `--analyze`. For Yes, mono and sepia infer color. The other three preserve surviving hues with strength adjustments. `--raw-color` bypasses this routing and uses the standard model path.
@@ -227,7 +251,7 @@ photo-restore restore group.jpg --analyze
 PHOTO_NONCOMMERCIAL=1 photo-restore restore group.jpg --mode reconstructed --faces 0.2 --face-index 2
 ```
 
-On PowerShell use `$env:PHOTO_NONCOMMERCIAL="1"` for that session. Number eligible boxes from left to right starting at one. Repeat the index for selected faces. Omitting indices considers every eligible face. The blend is capped at 0.5. Each face is checked independently before comparing combined candidates. Review skin texture, expression, age, marks, jewelry and lettering. Never treat generated detail as evidence.
+On PowerShell use `$env:PHOTO_NONCOMMERCIAL="1"` for that session. Number eligible boxes from left to right starting at one. Repeat the index for selected faces. Version 1.6 requires explicit indices. Omission stops the job before rendering. The blend is capped at 0.5. Each face is checked independently before comparing combined candidates. Review skin texture, expression, age, marks, jewelry and lettering. Never treat generated detail as evidence.
 
 ### Batch and multi-photo pages
 
@@ -317,6 +341,40 @@ Weights are separate downloads. The [manifest](photorestoration/models.py) lists
 - **Text changed**. Check OCR availability and use --ocr on. Handwriting, small inscriptions and non-English scripts need visual review. Use archival mode if fidelity is paramount.
 - **Low memory**. Work sequentially, omit enlargement or use a smaller working scan. Keep the original. Restore losslessly captured scans when possible.
 
+## Resuming and reviewing safely
+
+For a private batch, use a dedicated folder and run the same command initially and on restart.
+
+```sh
+photo-restore batch scans finished --resume --processing intelligent --hold-for-review --thorough --colorize --color-strength 2
+```
+
+`--resume` enables `--receipt`. An embedded job fingerprint covers source bytes, region, processing settings, version and available model revisions. A separate embedded digest checks the JPEG bytes with its own digest slot blanked. A matching JPEG is decoded and checked before reuse, including after a simple rename in a batch. These are integrity checks, not signed credentials. A changed setting, edited file or missing receipt can require reconciliation. Use the same flags, including the hold flag, on individual approvals. Resolve duplicate inputs and preserve manual edits before continuing. Each new invocation enumerates the current directory. Keep a fixed selection in the calling agent if the source folder is growing.
+
+By default, an XMP description states the treatment and software version. It excludes family names, paths, exact dates, GPS, reference labels and facial features. `--receipt` adds a linkable opaque job identifier, integrity value and review bit for private use. Omit receipts for sharing. Use `--no-provenance` for no disclosure metadata. It cannot be combined with resume or receipt. Sharing services may strip metadata. Repeat important disclosures in the album description and check filenames and identifying details.
+
+The review report lists screening signals, actionable reasons, advisories, elapsed seconds, available process peak memory and system swap change. Process peak is cumulative and swap is system-wide. Token usage belongs to the host. Stage data includes attempted treatments, measured inputs and outputs, rejected candidates and selected models where applicable. Compare metrics with the visual result. Sharpness, clipping and color change cannot certify improvement. Keep the JSON private and in memory. Use `--strict-review` to escalate advisories. A single moderate cast, noise or softness warning or a weak uncorroborated region away from faces and writing can remain advisory. Serious repairs, face concerns, uncertain color treatment and material disagreement still request review. Expert requires review of every photo.
+
+Python clients can hold the verified JPEG in a bounded queue without a second restoration pass. Use one session per job. Discard cached IDs when instructions change. A full queue evicts oldest candidates. A candidate larger than the cap needs an individual rerender.
+
+```python
+from photorestoration import ReviewSession, ReviewRequired, restore
+
+queue = ReviewSession(limit_mib=64)
+report = {}
+try:
+    result = restore("scan.tif", "finished.jpg", session=queue, report=report,
+                     thorough=True, colorize=True, color_strength=2)
+except ReviewRequired as decision:
+    token = decision.report.get("pending_id")
+    if token:
+        preview = queue.preview(token)  # Local PIL image. Obtain permission before sharing.
+        # After actual review of this individual image only, call
+        # result = queue.approve(token, visual_reviewed=True)
+```
+
+Use `queue.preview(token, box=(20,20,100,100), gray=True)` for an in-bounds detail. Approval verifies the job again and uses the same encoded pixels. Call `queue.clear()` when finished. Neither a review ID nor an image is written to a temporary catalog.
+
 ## Testing, releases and maintenance
 
 Run from a checkout with the mcp extra installed.
@@ -328,7 +386,7 @@ python -m tests.check
 python -m tests.color_models
 ```
 
-The first suite and benchmark run without downloaded weights. The last two commands require standard models. The color check also exercises installed optional color models. The benchmark measures PSNR against synthetic scratch and discoloration targets. It cannot certify portrait accuracy. Use nonpersonal fixtures when contributing. Do not submit private photos, paths or family data in issues.
+The first suite and benchmark run without downloaded weights. The last two commands require standard models. The color check also exercises installed optional color models. The benchmark measures synthetic scratch mask precision, recall, false positives and PSNR for folds, scratches and discoloration. The color benchmark adds sampled median and 95th-percentile CIEDE2000 for the image, faces, near-neutrals and edges. For blinded routing tests, pipe an authorized JSON array into `photo-restore benchmark --ratings`. Each row needs an anonymous event ID in `event`, a `split` of train or test and boolean `strict`, `selective` and `needs_review` decisions. Use independent judgments and include routine passes. The evaluator rejects overlapping events and counts unnecessary referrals and misses on the test split. The new thresholds are provisional until independently rated on representative material. It cannot certify portrait accuracy. Use nonpersonal fixtures when contributing. Do not submit private photos, paths or family data in issues.
 
 `photo-restore --version` reports the installed version. `photo-restore updates` explicitly checks the latest stable GitHub release and reports available updates. It never silently installs code. For an explicit automated upgrade in a dedicated virtual environment, run `photo-restore updates --install`. It accepts newer stable releases in the same major version only and checks the wheel against GitHub’s SHA-256 asset digest before invoking pip. Major upgrades require manual review. Copied skill instructions remain separate. Review [release notes](CHANGELOG.md), verify the release SHA256SUMS against the wheel or source archive, then upgrade the virtual environment with `python -m pip install --upgrade "PATH_TO_WHEEL[mcp]"` using the actual wheel filename. Reverify models and refresh the skill from the matching release after preserving any local customizations.
 

@@ -2,6 +2,14 @@
 
 Version numbers follow [Semantic Versioning](https://semver.org/). Dates are YYYY-MM-DD.
 
+## [1.6.0](https://github.com/tjg16/AIPhotoRestorationAssistant/releases/tag/v1.6.0) (2027-01-01)
+
+- Separate low-risk advisories from review holds. Add strict screening, stage diagnostics, review evaluation and a bounded Python review queue.
+- Estimate paper toning by lightness, protect uncertain colors, locally recover channel detail and refine color boundaries. Support negative hints and palette evidence labels.
+- Compare masked repairs, measure boundary and texture changes, guard facial landmarks and retry with original detail. CodeFormer now requires an explicit subject index.
+- Add private verified restart, read-only source inventory and checksum verification, print soft proof previews, CIEDE2000 metrics and embedded XMP disclosure. No extra output files. Use --no-provenance to omit the disclosure.
+- Keep one quality-100 sRGB JPEG per successful photo. Review estimates do not establish identity, historical color or archival compliance.
+
 ## [1.5.0](https://github.com/tjg16/AIPhotoRestorationAssistant/releases/tag/v1.5.0) (2027-01-01)
 
 - Add Local Automatic, Local Intelligent (recommended default) and Expert Restoration. The picker states that Expert requires individual visual review of every photo.

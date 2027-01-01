@@ -47,7 +47,7 @@ def normalize(rgb, faces=(), lightness=None, adaptive=False):
     limit = np.minimum(1, (65 if adaptive else 30) / np.maximum(norm, 1))
     rolloff = np.minimum(np.clip((100 - light) / 16, 0, 1), np.clip(light / 14, 0, 1))
     ab *= (limit * rolloff)[:, :, None]
-    return pixels(255 * cv.cvtColor(lab, cv.COLOR_Lab2RGB))
+    return gamut(lab)
 
 
 def repair_regions(rgb, mask, repair):
@@ -102,4 +102,21 @@ def vibrance(rgb, faces=(), strength=1.0):
             ) ** 2
             weight[t:b, l:r] *= 1 - 0.65 * np.clip((1 - ellipse) * 2, 0, 1)
         ab *= (1 + (strength - 1) * weight)[:, :, None]
-    return pixels(255 * cv.cvtColor(lab, cv.COLOR_Lab2RGB))
+    return gamut(lab)
+
+
+def gamut(field):
+    """Back off only chroma at out-of-gamut pixels, retaining the Lab hue."""
+    result = np.empty(field.shape, np.uint8)
+    for start in range(0, len(field), 384):
+        band = field[start : start + 384].copy()
+        for _ in range(6):
+            rgb = cv.cvtColor(band, cv.COLOR_Lab2RGB)
+            outside = ((rgb <= 0) | (rgb >= 1)).any(axis=2) & (
+                np.hypot(band[:, :, 1], band[:, :, 2]) > 2
+            )
+            if not outside.any():
+                break
+            band[:, :, 1:][outside] *= 0.91
+        result[start : start + 384] = pixels(255 * cv.cvtColor(band, cv.COLOR_Lab2RGB))
+    return result

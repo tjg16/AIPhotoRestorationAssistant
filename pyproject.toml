@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 dependencies = [
- "numpy>=1.26,<3", "opencv-python-headless>=4.10,<6", "pillow>=11.2,<14",
+ "numpy>=1.26,<3", "opencv-python-headless>=4.10,<6", "pillow>=11.2.1,<14",
  "pillow-heif>=0.22,<2", "onnxruntime>=1.20,<2", "platformdirs>=4,<5",
  "packaging>=24", "certifi>=2025.1"
 ]
@@ -32,4 +32,4 @@ version = {attr = "photorestoration.__version__"}
 packages = ["photorestoration"]
 
 [tool.setuptools.package-data]
-photorestoration = ["subjects.swift", "ai-photo-restoration-assistant/SKILL.md", "ai-photo-restoration-assistant/agents/openai.yaml"]
+photorestoration = ["subjects.swift", "ai-photo-restoration-assistant/references/*.md", "ai-photo-restoration-assistant/SKILL.md", "ai-photo-restoration-assistant/agents/openai.yaml"]

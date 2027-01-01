@@ -58,6 +58,7 @@ def features(a, rows):
 
 class Guard:
     def __init__(self, source, reference=None):
+        self.original = source
         self.size = source.shape[1::-1]
         self.all_rows = detect(source)
         self.rows = [r for r in self.all_rows if r[2] >= 42]
@@ -201,10 +202,12 @@ class Ranking:
         self.top = cv.dilate(y, None).astype("int16")
         self.bottom = cv.erode(y, None).astype("int16")
         self.edges = self.top - self.bottom > 32
+        self.scores = {}
         self.best = -np.inf
         self.winner = None
 
     def offer(self, name, a, bonus=0):
+        self.scores[name] = "rejected"
         b = small(a)
         span, clip, hf = stats(b)
         ratio = (hf + 0.25) / (self.hf + 0.25)
@@ -236,5 +239,6 @@ class Ranking:
             + 0.05 * min(30, span - self.span)
         )
         log(name, "DBCNN", round(q, 2), "combined", round(score, 2))
+        self.scores[name] = round(float(score), 3)
         if score > self.best:
             self.best, self.winner, self.label = score, a, name

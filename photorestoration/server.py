@@ -49,6 +49,13 @@ def create(root):
         processing: Literal["automatic", "intelligent", "expert"] = "intelligent",
         visual_reviewed: bool = False,
         thorough: bool = False,
+        protect: list[tuple[int, int, int, int]] | None = None,
+        exclude_hint: list[tuple[int, int, int]] | None = None,
+        palette: dict | None = None,
+        strict_review: bool = False,
+        no_provenance: bool = False,
+        receipt: bool = False,
+        resume: bool = False,
         orient: bool = False,
         glare: bool = False,
         stains: bool = False,
@@ -82,6 +89,14 @@ def create(root):
             args.color_model = color_model
             args.color_strength = color_strength
             args.stroke, args.remove_mark, args.tint = stroke, remove_mark, tint
+            import json
+
+            args.palette = json.dumps(palette) if palette is not None else None
+            args.exclude_hint = exclude_hint
+            args.protect = protect
+            args.strict_review = strict_review
+            args.no_provenance = no_provenance
+            args.receipt, args.resume = receipt, resume
             args.fold = fold
             args.source_kind, args.hint = source_kind, hint
             args.processing = processing
